@@ -17,15 +17,15 @@ DeNQR-release/
 │   ├── classifier.py                     # 3-branch fusion (Branch A LR, Branch B LDA, Branch C MIL)
 │   ├── subtyping.py                      # 10x5 OOF consensus K=2 PD subtyping & locked-centroid transfer
 │   └── stats.py                          # Subject-level sign-flip permutation, BH-FDR, Freedman-Lane ANCOVA
-├── baselines/                            # Benchmark comparison baselines (Table I & Supp. Table S2)
-│   ├── eeg_models.py                     # EEGNet, ShallowFBCSPNet, EEGConformer, Medformer, LaBraM, CBraMod
+├── baselines/                            # Benchmark comparison baselines (Table I)
+│   ├── eeg_models.py                     # EEGNet, ShallowFBCSPNet, EEGConformer, Medformer, LaBraM (MIL), CBraMod (MIL)
 │   └── sa_cfm.py                         # Structure-Aware Transformer Flow Matching (SA-CFM)
 ├── scripts/                              # End-to-end experiment & figure reproduction scripts
 │   ├── 01_train_normative.py             # Section III.A: Multi-site DeNQR normative training & calibration
 │   ├── 02_run_benchmarks_and_ablations.py# Section III.C-D: 10x5 CV benchmarks, ablations & permutation tests
-│   ├── 03_eval_external_telaviv.py       # Section III.E: Zero-shot external validation (Iowa -> Tel Aviv)
+│   ├── 03_eval_external_telaviv.py       # Section III.E: Independent Tel Aviv cohort evaluation (10x5 CV)
 │   ├── 04_pd_subtyping.py                # Section III.F: Discovery subtyping & locked-centroid transfer
-│   └── plot_figures/                     # Publication-grade IEEE TNSRE figure scripts (Figs. 2-8 & S1)
+│   └── plot_figures/                     # Publication-grade figure scripts (Figs. 2-8 & S1)
 ├── examples/
 │   └── run_synthetic_demo.py             # 10-second end-to-end verification on synthetic data
 ├── requirements.txt
@@ -83,7 +83,7 @@ python scripts/01_train_normative.py --config configs/default_paths.yaml
 # 2. Run 10-seed x 5-fold benchmarks, ablations & permutation tests (Sections III.C-D)
 python scripts/02_run_benchmarks_and_ablations.py --config configs/default_paths.yaml
 
-# 3. Evaluate zero-shot external generalization on Tel Aviv (Section III.E)
+# 3. Evaluate on the independent Tel Aviv cohort via 10-seed x 5-fold CV (Section III.E)
 python scripts/03_eval_external_telaviv.py --config configs/default_paths.yaml
 
 # 4. Run OOF PD subtyping in Iowa & locked-centroid validation in Tel Aviv (Section III.F)

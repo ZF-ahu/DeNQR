@@ -17,6 +17,7 @@ paths:
   iowa_denqr_inputs_npz: "outputs/denqr_artifacts/iowa_denqr_inputs.npz"
   telaviv_denqr_inputs_npz: "outputs/denqr_artifacts/telaviv_denqr_inputs.npz"
   iowa_fold_partitions_json: "data/clinical/iowa_fold_partitions.json"
+  telaviv_fold_partitions_json: "data/clinical/telaviv_fold_partitions.json"
   iowa_participants_tsv: "data/clinical/ds004584/participants.tsv"
   telaviv_participants_tsv: "data/clinical/ds007526/participants.tsv"
 

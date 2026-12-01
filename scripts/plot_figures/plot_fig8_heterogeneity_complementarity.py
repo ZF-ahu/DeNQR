@@ -189,7 +189,10 @@ def main():
     iw_pred_subj = iw_pred.groupby('id').mean(numeric_only=True)
 
     tv_sub = pd.read_csv(TV_SUB_DIR / 'telaviv_sitedeconf_pd_subtypes_subject_table.csv').set_index('id')
-    tv_pred = pd.read_csv(SD_OUT / 'telaviv_zeroshot_subject_predictions.csv').set_index('id')
+    tv_oof_raw = pd.read_csv(
+        SD_OUT / 'telaviv_local_matched_raw_vs_deviation' / '20261126_221157_final_paired' / 'oof_predictions.csv'
+    )
+    tv_pred = tv_oof_raw.groupby('id').mean(numeric_only=True)
 
     ids_iw = pd.Index(iw['ids'].astype(str))
     y_iw = iw['labels'].astype(int)
@@ -377,15 +380,15 @@ def main():
     )
 
     # =========================================================================
-    # Panel (d): Tel Aviv — External zero-shot
+    # Panel (d): Tel Aviv — Branch complementarity (10-seed x 5-fold local CV OOF)
     # =========================================================================
     axD = fig.add_subplot(gs[1, 1])
-    tv_p_ab = 0.5 * (tv_pred['SiteDeconf_A'].to_numpy() + tv_pred['SiteDeconf_B'].to_numpy())
-    tv_p_c = tv_pred['SiteDeconf_C'].to_numpy()
-    tv_p_eq = tv_pred['SiteDeconf_Equal_score'].to_numpy()
+    tv_p_ab = 0.5 * (tv_pred['A_SiteAdjustedCNQR'].to_numpy() + tv_pred['B_SiteAdjustedCNQR'].to_numpy())
+    tv_p_c = tv_pred['C_SiteAdjustedCNQR'].to_numpy()
+    tv_p_eq = tv_pred['Equal_SiteAdjustedCNQR'].to_numpy()
     _, tv_res = draw_complementarity_panel(
         axD, tv_p_ab, tv_p_c, tv_p_eq, grp_tv,
-        title_str='Tel Aviv: external zero-shot',
+        title_str='Tel Aviv: branch complementarity',
         show_ylabel=True,
     )
 

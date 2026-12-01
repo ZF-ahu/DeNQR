@@ -1,12 +1,12 @@
-"""End-to-end EEG deep learning and foundation-model baselines (Table I & Supp. Table S2).
+"""End-to-end EEG deep learning and frozen foundation-model MIL baselines (Table I).
 
 Includes:
   - EEGNet (Lawhern et al., 2018) via braindecode
   - ShallowFBCSPNet (Schirrmeister et al., 2017) via braindecode
   - EEGConformer (Song et al., 2023) via braindecode
   - Medformer (Wang et al., NeurIPS 2024)
-  - LaBraM LP/FT (Jiang et al., ICLR 2024) via braindecode
-  - CBraMod LP/FT (Wang et al., ICLR 2025) using official CBraMod repo & weights
+  - LaBraM (MIL): Frozen pretrained LaBraM window embeddings + WindowMIL head
+  - CBraMod (MIL): Frozen pretrained CBraMod regional window embeddings + WindowMIL head
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from pathlib import Path
 import torch
 import torch.nn as nn
 
+from denqr.classifier import WindowMIL
 from denqr.features import CBRAMOD_INPUT_ORDER, CHANNELS_17, REGIONS
 
 CB_PERM = [CHANNELS_17.index(ch) for ch in CBRAMOD_INPUT_ORDER]
@@ -96,13 +97,13 @@ class Medformer(nn.Module):
         return self.head(rep)
 
 
-class LaBraMFinetune(nn.Module):
-    """Pretrained LaBraM backbone with optional last-k-block end-to-end fine-tuning."""
+class LaBraMFrozenMIL(nn.Module):
+    """LaBraM (MIL) baseline (Table I): Frozen pretrained LaBraM encoder + Gated-Attention MIL head."""
 
     def __init__(
         self,
         pretrained_id_or_path: str | Path = "braindecode/labram-pretrained",
-        unfreeze_blocks: int = 2,
+        extra_dim: int = 2,
         dropout: float = 0.35,
         ch_names: list[str] | None = None,
     ):
@@ -115,35 +116,31 @@ class LaBraMFinetune(nn.Module):
         sp.n_times = 400
         sp.n_patchs = 2
         base.temporal_embedding = nn.Parameter(base.temporal_embedding[:, :3, :].detach().clone())
-        self.backbone = copy.deepcopy(base)
-
+        self.backbone = copy.deepcopy(base).eval()
         for p in self.backbone.parameters():
             p.requires_grad = False
-        if unfreeze_blocks > 0:
-            for blk in self.backbone.blocks[-unfreeze_blocks:]:
-                for p in blk.parameters():
-                    p.requires_grad = True
-            for attr in ("norm", "fc_norm"):
-                mod = getattr(self.backbone, attr, None)
-                if mod is not None:
-                    for p in mod.parameters():
-                        p.requires_grad = True
+        self.mil_head = WindowMIL(in_dim=200, hid_dim=64, attn_dim=32, extra_dim=extra_dim, dropout=dropout)
 
-        self.head = nn.Sequential(nn.LayerNorm(200), nn.Dropout(dropout), nn.Linear(200, 1))
+    @torch.no_grad()
+    def extract_window_embeddings(self, x_windows: torch.Tensor) -> torch.Tensor:
+        """Encode (B, W, 17, 400) scaled EEG windows into (B, W, 200) frozen LaBraM features."""
+        b, w, c, t = x_windows.shape
+        feats = self.backbone.forward_features(x_windows.reshape(b * w, c, t), ch_names=self.ch_names)
+        return feats.reshape(b, w, -1)
 
-    def forward(self, x_scaled: torch.Tensor) -> torch.Tensor:
-        feats = self.backbone.forward_features(x_scaled, ch_names=self.ch_names)
-        return self.head(feats)
+    def forward(self, x_windows: torch.Tensor, extra: torch.Tensor) -> torch.Tensor:
+        emb = self.extract_window_embeddings(x_windows)
+        return self.mil_head(emb, extra)
 
 
-class CBraModFinetune(nn.Module):
-    """Pretrained CBraMod backbone with optional last-k-block fine-tuning and regional pooling."""
+class CBraModFrozenMIL(nn.Module):
+    """CBraMod (MIL) baseline (Table I): Frozen pretrained CBraMod regional encoder + Gated-Attention MIL head."""
 
     def __init__(
         self,
         cbramod_repo_dir: str | Path,
         weights_path: str | Path,
-        unfreeze_blocks: int = 2,
+        extra_dim: int = 2,
         dropout: float = 0.35,
     ):
         super().__init__()
@@ -155,28 +152,36 @@ class CBraModFinetune(nn.Module):
         self.backbone = cbramod.CBraMod().float()
         state = torch.load(weights_path, map_location="cpu", weights_only=True)
         self.backbone.load_state_dict(state, strict=True)
+        self.backbone.eval()
         for p in self.backbone.parameters():
             p.requires_grad = False
-        if unfreeze_blocks > 0:
-            for blk in self.backbone.encoder.layers[-unfreeze_blocks:]:
-                for p in blk.parameters():
-                    p.requires_grad = True
+        self.mil_head = WindowMIL(in_dim=1000, hid_dim=64, attn_dim=32, extra_dim=extra_dim, dropout=dropout)
 
-        self.head = nn.Sequential(nn.LayerNorm(1000), nn.Dropout(dropout), nn.Linear(1000, 1))
-
-    def forward(self, x_v: torch.Tensor) -> torch.Tensor:
-        x_ord = x_v[:, CB_PERM, :] * 10000.0
-        patch = x_ord.reshape(x_ord.shape[0], len(CB_PERM), 2, 200)
+    @torch.no_grad()
+    def extract_window_embeddings(self, x_windows_v: torch.Tensor) -> torch.Tensor:
+        """Encode (B, W, 17, 400) EEG windows (in Volts) into (B, W, 1000) frozen regional features."""
+        b, w, c, t = x_windows_v.shape
+        flat = x_windows_v.reshape(b * w, c, t)[:, CB_PERM, :] * 10000.0
+        patch = flat.reshape(b * w, len(CB_PERM), 2, 200)
         feats = self.backbone.encoder(self.backbone.patch_embedding(patch, None))
         pooled = torch.cat([feats[:, grp].mean(dim=(1, 2)) for grp in CB_REGION_GROUPS], dim=1)
-        return self.head(pooled)
+        return pooled.reshape(b, w, -1)
+
+    def forward(self, x_windows_v: torch.Tensor, extra: torch.Tensor) -> torch.Tensor:
+        emb = self.extract_window_embeddings(x_windows_v)
+        return self.mil_head(emb, extra)
 
 
 def build_eeg_baseline(name: str, n_chans: int = 17, n_times: int = 400, **kwargs) -> nn.Module:
-    """Factory for end-to-end EEG baseline architectures used in Table I."""
+    """Factory for EEG deep learning and foundation-model baselines reported in Table I."""
     key = name.lower()
     if key == "medformer":
         return Medformer(n_chans=n_chans, n_times=n_times, **kwargs)
+    if key == "labram":
+        return LaBraMFrozenMIL(**kwargs)
+    if key == "cbramod":
+        return CBraModFrozenMIL(**kwargs)
+
     from braindecode.models import EEGConformer, EEGNet, ShallowFBCSPNet
 
     if key == "eegnet":
@@ -185,8 +190,4 @@ def build_eeg_baseline(name: str, n_chans: int = 17, n_times: int = 400, **kwarg
         return ShallowFBCSPNet(n_chans=n_chans, n_outputs=1, n_times=n_times, **kwargs)
     if key == "eegconformer":
         return EEGConformer(n_chans=n_chans, n_outputs=1, n_times=n_times, **kwargs)
-    if key == "labram":
-        return LaBraMFinetune(**kwargs)
-    if key == "cbramod":
-        return CBraModFinetune(**kwargs)
     raise ValueError(f"Unknown EEG baseline model: {name}")
