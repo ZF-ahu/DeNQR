@@ -1,0 +1,63 @@
+"""Step 1: Train Site-Deconfounded Conditional Neural Quantile Regression (DeNQR) models.
+
+Fits leak-free biological-preserving site offsets (CHBMP, Dortmund, MCEF, TDBRAIN)
+and trains both 128D neurophysiological and 24D deep latent DeNQR models with
+conformal calibration on held-out healthy controls.
+
+Usage:
+    python scripts/01_train_normative.py --config configs/default_paths.yaml
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from denqr.config import load_config, resolve_path
+from denqr.normative import DeNQRModel, conformal_threshold
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Train 128D and 24D DeNQR normative models.")
+    parser.add_argument("--config", type=str, default=None, help="Path to YAML config file.")
+    parser.add_argument("--epochs", type=int, default=None, help="Override training epochs.")
+    args = parser.parse_args()
+
+    cfg = load_config(args.config)
+    h_cfg = cfg["normative_training"]
+    out_dir = resolve_path(cfg["paths"]["normative_models_dir"])
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    meta_path = resolve_path(cfg["paths"]["healthy_metadata_tsv"])
+    feat128_path = resolve_path(cfg["paths"]["healthy_features128_npz"])
+    feat24_path = resolve_path(cfg["paths"]["healthy_features24_npz"])
+
+    meta = pd.read_csv(meta_path, sep="\t")
+    y128 = np.load(feat128_path, allow_pickle=False)["y"]
+    y24 = np.load(feat24_path, allow_pickle=False)["y"]
+
+    fit_mask = meta["role"].eq("fit").to_numpy()
+    cal_mask = meta["role"].eq("calibration").to_numpy()
+
+    epochs = args.epochs or int(h_cfg.get("epochs", 35))
+    for name, y_mat in [("denqr_128d", y128), ("denqr_24d", y24)]:
+        print(f"Training {name} on N_fit={fit_mask.sum()}, N_cal={cal_mask.sum()} (D={y_mat.shape[1]})...")
+        model = DeNQRModel(
+            width=int(h_cfg.get("width", 48)),
+            epochs=epochs,
+            batch_size=int(h_cfg.get("batch_size", 48)),
+            inner_steps=int(h_cfg.get("inner_steps", 35)),
+            lr=float(h_cfg.get("lr", 1e-3)),
+            seed=int(h_cfg.get("seed", 20261105)),
+        ).fit(meta.loc[fit_mask], y_mat[fit_mask], meta.loc[cal_mask], y_mat[cal_mask], deconfound_sites=True)
+
+        model.save(out_dir / name)
+        if model.calibration_radii is not None:
+            r95 = conformal_threshold(model.calibration_radii, alpha=0.05)
+            print(f"  Saved {name} -> {out_dir / name} | Conformal 95% radius = {r95:.3f}")
+
+
+if __name__ == "__main__":
+    main()

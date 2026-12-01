@@ -1,0 +1,44 @@
+# DeNQR Configuration File
+# Update the paths below to point to your local dataset and output directories.
+# All relative paths are resolved against the repository root.
+
+paths:
+  # Healthy multi-site reference data (CHBMP, Dortmund, MCEF, TDBRAIN)
+  healthy_metadata_tsv: "data/healthy_reference/subjects.tsv"
+  healthy_features128_npz: "data/healthy_reference/features128.npz"
+  healthy_features24_npz: "data/healthy_reference/features24.npz"
+
+  # Trained normative model checkpoints & calibration artifacts
+  normative_models_dir: "outputs/normative_models"
+  normative_reference_dir: "outputs/normative_reference"
+  denqr_artifacts_dir: "outputs/denqr_artifacts"
+
+  # Preprocessed clinical cohort inputs & participant metadata (not redistributed)
+  iowa_denqr_inputs_npz: "outputs/denqr_artifacts/iowa_denqr_inputs.npz"
+  telaviv_denqr_inputs_npz: "outputs/denqr_artifacts/telaviv_denqr_inputs.npz"
+  iowa_fold_partitions_json: "data/clinical/iowa_fold_partitions.json"
+  iowa_participants_tsv: "data/clinical/ds004584/participants.tsv"
+  telaviv_participants_tsv: "data/clinical/ds007526/participants.tsv"
+
+  # Pretrained foundation models (download separately from official repos)
+  cbramod_repo_dir: "external/CBraMod"
+  cbramod_weights_pth: "external/CBraMod/pretrained_weights.pth"
+  labram_pretrained_id: "braindecode/labram-pretrained"
+
+  # Experiment & figure outputs
+  benchmarks_dir: "outputs/benchmarks"
+  results_dir: "outputs/results"
+  ablation_output_dir: "outputs/results/ablation"
+  external_output_dir: "outputs/results/external_telaviv"
+  subtyping_output_dir: "outputs/results/pd_subtyping"
+  figures_output_dir: "outputs/figures"
+
+normative_training:
+  width: 48
+  epochs: 35
+  batch_size: 48
+  inner_steps: 35
+  lr: 0.001
+  seed: 20261105
+  reference_seed: 20261107
+  architecture: "conditional_diagonal"

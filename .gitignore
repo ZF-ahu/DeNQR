@@ -1,0 +1,34 @@
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Raw EEG data, clinical metadata, pretrained weights & experiment outputs
+data/
+external/
+outputs/
+checkpoints/
+*.edf
+*.bdf
+*.vhdr
+*.vmrk
+*.eeg
+*.set
+*.fdt
+*.fif
+*.npz
+*.npy
+*.pt
+*.pth
+*.ckpt
+*.h5
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
