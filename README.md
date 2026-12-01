@@ -100,19 +100,6 @@ python scripts/plot_figures/plot_fig8_heterogeneity_complementarity.py
 
 ---
 
-## Citation
-
-If you find this code useful in your research, please cite our manuscript:
-
-```bibtex
-@article{denqr2026,
-  title   = {Site-Deconfounded Conditional Neural Quantile Regression for Multi-Site EEG Normative Modeling and Stratification in Parkinson's Disease},
-  author  = {Authors},
-  journal = {IEEE Transactions on Neural Systems and Rehabilitation Engineering},
-  year    = {2026},
-  note    = {Manuscript under review}
-}
-```
 
 ## License
 
