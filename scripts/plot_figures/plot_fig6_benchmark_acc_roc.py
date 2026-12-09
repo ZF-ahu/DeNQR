@@ -171,14 +171,7 @@ def main():
     # Panel (a): Diagnostic Accuracy Horizontal Bar Chart
     # =========================================================================
     acc_order = [m[0] for m in sorted(MODELS, key=lambda m: -stats[m[0]]['acc_mean'])]
-    y_positions = []
-    cur_y = 0.0
-    for idx in range(len(acc_order)):
-        if idx == 4:
-            cur_y += 0.78
-        y_positions.append(cur_y)
-        cur_y += 1.0
-    y_positions = np.array(y_positions)
+    y_positions = np.arange(len(acc_order), dtype=float)
 
     rng = np.random.default_rng(20261124)
     C_OURS = '#2B5B84'
@@ -219,11 +212,6 @@ def main():
             else:
                 axA.text(x_txt + 6.0, yi, f"P = {st['perm_p_fdr']:.3f}", va='center', ha='left', fontsize=9.0, color='#7F8C99', style='italic')
 
-    div_y = 0.5 * (y_positions[3] + y_positions[4])
-    axA.axhline(div_y, color='#ABB2B9', lw=0.9, ls='--', alpha=0.88, zorder=1)
-    axA.text(46.0, div_y - 0.15, 'Normative modeling', fontsize=9.0, color='#4A6E91', style='italic', va='bottom', ha='left')
-    axA.text(46.0, div_y + 0.18, 'Foundation & deep EEG', fontsize=9.0, color='#6C7A89', style='italic', va='top', ha='left')
-
     axA.set_yticks(y_positions)
     axA.set_yticklabels([stats[k]['label'] for k in acc_order], fontsize=10.8)
     axA.get_yticklabels()[0].set_fontweight('bold')
@@ -233,7 +221,7 @@ def main():
     axA.set_xlim(45.0, 96.5)
     axA.set_xticks([50, 60, 70, 80, 90])
     axA.set_xlabel('Accuracy (%)', fontsize=11.4)
-    axA.set_title('Diagnostic accuracy', fontsize=12.6, fontweight='bold', pad=12)
+    axA.set_title('Classification accuracy', fontsize=12.6, fontweight='bold', pad=12)
     axA.spines['top'].set_visible(False)
     axA.spines['right'].set_visible(False)
     axA.grid(axis='x', linestyle='--', lw=0.5, alpha=0.30)

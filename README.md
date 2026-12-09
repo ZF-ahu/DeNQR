@@ -21,6 +21,8 @@ DeNQR-release/
 │   ├── eeg_models.py                     # EEGNet, ShallowFBCSPNet, EEGConformer, Medformer, LaBraM (MIL), CBraMod (MIL)
 │   └── sa_cfm.py                         # Structure-Aware Transformer Flow Matching (SA-CFM)
 ├── scripts/                              # End-to-end experiment & figure reproduction scripts
+│   ├── reproduce_all.py                  # One-click CLI (--mode demo | --check-data | --mode full)
+│   ├── 00_extract_features.py            # Section II.A-B: Extract 128D PSD+wPLI & 24D CBraMod features
 │   ├── 01_train_normative.py             # Section III.A: Multi-site DeNQR normative training & calibration
 │   ├── 02_run_benchmarks_and_ablations.py# Section III.C-D: 10x5 CV benchmarks, ablations & permutation tests
 │   ├── 03_eval_external_telaviv.py       # Section III.E: Independent Tel Aviv cohort evaluation (10x5 CV)
@@ -48,12 +50,12 @@ pip install braindecode>=0.8.1
 
 ---
 
-## Quick Verification (Synthetic Demo — ~10 Seconds)
+## Quick Verification (One-Click Synthetic Demo — ~10 Seconds)
 
 Run the self-contained synthetic demo to verify every module (`features`, `normative`, `FrozenQuantileMap` autograd parity, 3-branch classifier, permutation tests, OOF subtyping, locked-centroid transfer, and baseline models) without downloading external EEG datasets:
 
 ```bash
-python examples/run_synthetic_demo.py
+python scripts/reproduce_all.py --mode demo
 ```
 
 ---
@@ -70,11 +72,23 @@ Raw EEG recordings, clinical metadata tables, and third-party foundation-model w
    - **CBraMod**: [https://github.com/wjq-learning/CBraMod](https://github.com/wjq-learning/CBraMod)
    - **LaBraM**: [https://huggingface.co/braindecode/labram-pretrained](https://huggingface.co/braindecode/labram-pretrained)
 
-After downloading datasets locally, update paths in [`configs/default_paths.yaml`](configs/default_paths.yaml) (or export `DENQR_CONFIG=/path/to/your_config.yaml`).
+After downloading datasets locally, extract features via `scripts/00_extract_features.py`, update paths in [`configs/default_paths.yaml`](configs/default_paths.yaml) (or export `DENQR_CONFIG=/path/to/your_config.yaml`), and check readiness:
+
+```bash
+python scripts/reproduce_all.py --check-data --config configs/default_paths.yaml
+```
 
 ---
 
 ## Reproducing Paper Experiments & Figures
+
+Run the entire pipeline in one command (optionally regenerating all publication figures):
+
+```bash
+python scripts/reproduce_all.py --mode full --config configs/default_paths.yaml --with-figures --device cuda
+```
+
+Or run individual stages step by step:
 
 ```bash
 # 1. Train 128D and 24D DeNQR normative models (Section III.A)
@@ -100,6 +114,18 @@ python scripts/plot_figures/plot_fig8_heterogeneity_complementarity.py
 
 ---
 
+## Citation
+
+If you find this repository helpful in your research, please cite our manuscript:
+
+```bibtex
+@misc{denqr2026,
+  title  = {Site-Deconfounded Conditional Neural Quantile Regression for Multi-Site EEG Normative Modeling in Parkinson's Disease},
+  author = {DeNQR Authors},
+  year   = {2026},
+  note   = {Manuscript under review}
+}
+```
 
 ## License
 

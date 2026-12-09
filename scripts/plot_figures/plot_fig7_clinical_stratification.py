@@ -410,7 +410,7 @@ def main():
     axD.set_ylim(5.0, 425.0)
     axD.set_yticks([50, 150, 250, 350])
     axD.tick_params(labelsize=9.2)
-    axD.set_xlabel(r'Locked S1 margin ($d_0 - d_1$)', fontsize=10.0)
+    axD.set_xlabel(r'Locked S1 proximity score ($d_0 - d_1$)', fontsize=10.0)
     axD.set_ylabel('Color Trails Test (s)', fontsize=10.2, fontweight='bold')
     axD.set_title('Tel Aviv: severity axis', fontsize=10.8, fontweight='bold', pad=9)
     axD.spines['top'].set_visible(False)
