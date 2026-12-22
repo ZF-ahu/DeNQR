@@ -58,11 +58,14 @@ def main() -> None:
     feats_128, feats_24_mean, feats_24_win = [], [], []
     names_128 = None
 
-    pca_mean = pca_comp = None
+    pca_mean = pca_comp = scaler_mean = scaler_scale = None
     if args.pca_npz:
         pca_data = np.load(args.pca_npz, allow_pickle=False)
-        pca_mean = pca_data["mean"].astype(np.float64)
-        pca_comp = pca_data["components"].astype(np.float64)
+        pca_mean = pca_data["pca_mean" if "pca_mean" in pca_data.files else "mean"].astype(np.float64)
+        pca_comp = pca_data["pca_components" if "pca_components" in pca_data.files else "components"].astype(np.float64)
+        if "scaler_mean" in pca_data.files and "scaler_scale" in pca_data.files:
+            scaler_mean = pca_data["scaler_mean"].astype(np.float64)
+            scaler_scale = pca_data["scaler_scale"].astype(np.float64)
 
     for i, row in enumerate(manifest.itertuples(index=False), start=1):
         epochs = load_epochs_array(Path(row.epochs_path), n_windows=args.n_windows)
@@ -74,7 +77,9 @@ def main() -> None:
                 epochs, args.cbramod_repo, args.cbramod_weights, device=args.device
             )
             if pca_mean is not None and pca_comp is not None:
-                z24_w = project_pca24(emb1000, pca_mean, pca_comp)
+                z24_w = project_pca24(
+                    emb1000, pca_mean, pca_comp, scaler_mean=scaler_mean, scaler_scale=scaler_scale
+                )
                 feats_24_win.append(z24_w)
                 feats_24_mean.append(z24_w.mean(axis=0))
 

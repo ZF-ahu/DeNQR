@@ -1,39 +1,55 @@
-"""Structure-Aware Transformer Flow Matching (SA-CFM) baseline for EEG microstate normative modeling."""
+"""Structure-Aware Transformer Flow Matching (SA-CFM) normative baseline on matched 128D and 24D features.
+
+Evaluated alongside DeNQR in Table II and Fig. 4 using the exact same 128D neurophysiological
+features (8 physiological band/modality tokens: 4 power bands x 17 channels + 4 wPLI bands x 15
+region pairs) and 24D frozen CBraMod latent features (4 tokens x 6 PCs), conditioned on age and sex
+with 50-step RK4 backward ODE integration.
+"""
 from __future__ import annotations
 
-from typing import Callable, Optional
+from typing import Callable, Optional, Sequence
 
 import numpy as np
 import torch
 import torch.nn as nn
 
 
-class MicrostateTransformerFlow(nn.Module):
-    """Transformer-based Conditional Flow Matching baseline on 27D EEG microstate features."""
+def default_128d_token_slices() -> list[list[int]]:
+    """Return 8 physiological tokens for canonical 128D features (4 x 17 power + 4 x 15 wPLI)."""
+    # Canonical psd68 ordering is [ch0_delta, ch0_theta, ch0_alpha, ch0_beta, ch1_delta, ...]
+    power_tokens = [[4 * ch + b for ch in range(17)] for b in range(4)]
+    # Canonical wpli60 ordering is 4 bands x 15 region pairs starting at index 68
+    wpli_tokens = [list(range(68 + 15 * b, 68 + 15 * (b + 1))) for b in range(4)]
+    return power_tokens + wpli_tokens
+
+
+def default_24d_token_slices() -> list[list[int]]:
+    """Return 4 tokens (6 components each) for 24D frozen CBraMod PCA features."""
+    return [list(range(0, 6)), list(range(6, 12)), list(range(12, 18)), list(range(18, 24))]
+
+
+class StructuredTokenFlow(nn.Module):
+    """Transformer-based optimal-transport conditional flow matching (SA-CFM) on structured EEG tokens."""
 
     def __init__(
         self,
+        token_slices: Sequence[Sequence[int]],
         embed_dim: int = 64,
         num_heads: int = 4,
         num_layers: int = 3,
         dropout: float = 0.1,
-        cond_dim: int = 1,
+        cond_dim: int = 2,
     ):
         super().__init__()
+        self.token_slices = [list(sl) for sl in token_slices]
+        self.feature_dim = sum(len(sl) for sl in self.token_slices)
         self.embed_dim = embed_dim
-        self.feature_dim = 27  # 4 x 6 map-specific + 3 global
+        self.n_tokens = len(self.token_slices)
 
-        self.proj_A = nn.Linear(6, embed_dim)
-        self.proj_B = nn.Linear(6, embed_dim)
-        self.proj_C = nn.Linear(6, embed_dim)
-        self.proj_D = nn.Linear(6, embed_dim)
-        self.proj_Global = nn.Linear(3, embed_dim)
-
-        self.identity_emb_A = nn.Parameter(torch.randn(1, 1, embed_dim) * 0.02)
-        self.identity_emb_B = nn.Parameter(torch.randn(1, 1, embed_dim) * 0.02)
-        self.identity_emb_C = nn.Parameter(torch.randn(1, 1, embed_dim) * 0.02)
-        self.identity_emb_D = nn.Parameter(torch.randn(1, 1, embed_dim) * 0.02)
-        self.identity_emb_Global = nn.Parameter(torch.randn(1, 1, embed_dim) * 0.02)
+        self.projs = nn.ModuleList([nn.Linear(len(sl), embed_dim) for sl in self.token_slices])
+        self.id_embs = nn.ParameterList(
+            [nn.Parameter(torch.randn(1, 1, embed_dim) * 0.02) for _ in self.token_slices]
+        )
 
         self.time_mlp = nn.Sequential(
             nn.Linear(embed_dim, embed_dim * 2),
@@ -57,7 +73,7 @@ class MicrostateTransformerFlow(nn.Module):
         self.transformer = nn.TransformerEncoder(encoder_layer, num_layers=num_layers)
         self.output_norm = nn.LayerNorm(embed_dim)
         self.output_proj = nn.Sequential(
-            nn.Linear(embed_dim * 5, embed_dim * 2),
+            nn.Linear(embed_dim * self.n_tokens, embed_dim * 2),
             nn.SiLU(),
             nn.Dropout(dropout),
             nn.Linear(embed_dim * 2, self.feature_dim),
@@ -73,38 +89,34 @@ class MicrostateTransformerFlow(nn.Module):
 
     def _time_embedding(self, t: torch.Tensor) -> torch.Tensor:
         half = self.embed_dim // 2
-        freqs = torch.exp(torch.arange(half, device=t.device, dtype=t.dtype) * (-np.log(10000.0) / (half - 1)))
+        freqs = torch.exp(torch.arange(half, device=t.device, dtype=t.dtype) * (-np.log(10000.0) / max(half - 1, 1)))
         angles = t * freqs.unsqueeze(0)
         emb = torch.cat([torch.sin(angles), torch.cos(angles)], dim=-1)
         if self.embed_dim % 2 == 1:
             emb = nn.functional.pad(emb, (0, 1))
         return emb
 
-    @staticmethod
-    def _tokenize(x: torch.Tensor) -> dict[str, torch.Tensor]:
-        return {
-            "A": torch.cat([x[:, 0:3], x[:, 12:15]], dim=1),
-            "B": torch.cat([x[:, 3:6], x[:, 15:18]], dim=1),
-            "C": torch.cat([x[:, 6:9], x[:, 18:21]], dim=1),
-            "D": torch.cat([x[:, 9:12], x[:, 21:24]], dim=1),
-            "Global": x[:, 24:27],
-        }
-
     def forward(self, x: torch.Tensor, t: torch.Tensor, cond: Optional[torch.Tensor] = None) -> torch.Tensor:
-        tokens = self._tokenize(x)
-        embs = [
-            self.proj_A(tokens["A"]).unsqueeze(1) + self.identity_emb_A,
-            self.proj_B(tokens["B"]).unsqueeze(1) + self.identity_emb_B,
-            self.proj_C(tokens["C"]).unsqueeze(1) + self.identity_emb_C,
-            self.proj_D(tokens["D"]).unsqueeze(1) + self.identity_emb_D,
-            self.proj_Global(tokens["Global"]).unsqueeze(1) + self.identity_emb_Global,
-        ]
         mod = self.time_mlp(self._time_embedding(t))
         if cond is not None:
             mod = mod + self.cond_mlp(cond)
-        seq = torch.cat(embs, dim=1) + mod.unsqueeze(1)
-        out = self.output_norm(self.transformer(seq))
-        return self.output_proj(out.reshape(x.shape[0], -1))
+        mod = mod.unsqueeze(1)
+        seq = torch.cat(
+            [self.projs[i](x[:, sl]).unsqueeze(1) + self.id_embs[i] + mod for i, sl in enumerate(self.token_slices)],
+            dim=1,
+        )
+        out = self.output_norm(self.transformer(seq)).reshape(x.shape[0], -1)
+        return self.output_proj(out)
+
+
+def build_sa_cfm_128d(**kwargs) -> StructuredTokenFlow:
+    """Build the 128D neurophysiological SA-CFM normative baseline (8 tokens, age+sex conditioned)."""
+    return StructuredTokenFlow(default_128d_token_slices(), **kwargs)
+
+
+def build_sa_cfm_24d(**kwargs) -> StructuredTokenFlow:
+    """Build the 24D latent SA-CFM normative baseline (4 tokens, age+sex conditioned)."""
+    return StructuredTokenFlow(default_24d_token_slices(), **kwargs)
 
 
 class OTCFMLoss(nn.Module):

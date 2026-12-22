@@ -1,4 +1,4 @@
-"""End-to-end EEG deep learning and frozen foundation-model MIL baselines (Table I).
+"""End-to-end EEG deep learning and frozen foundation-model MIL baselines (Table II).
 
 Includes:
   - EEGNet (Lawhern et al., 2018) via braindecode
@@ -98,7 +98,7 @@ class Medformer(nn.Module):
 
 
 class LaBraMFrozenMIL(nn.Module):
-    """LaBraM (MIL) baseline (Table I): Frozen pretrained LaBraM encoder + Gated-Attention MIL head."""
+    """LaBraM (MIL) baseline (Table II): Frozen pretrained LaBraM encoder + Gated-Attention MIL head."""
 
     def __init__(
         self,
@@ -134,7 +134,7 @@ class LaBraMFrozenMIL(nn.Module):
 
 
 class CBraModFrozenMIL(nn.Module):
-    """CBraMod (MIL) baseline (Table I): Frozen pretrained CBraMod regional encoder + Gated-Attention MIL head."""
+    """CBraMod (MIL) baseline (Table II): Frozen pretrained CBraMod regional encoder + Gated-Attention MIL head."""
 
     def __init__(
         self,
@@ -173,7 +173,7 @@ class CBraModFrozenMIL(nn.Module):
 
 
 def build_eeg_baseline(name: str, n_chans: int = 17, n_times: int = 400, **kwargs) -> nn.Module:
-    """Factory for EEG deep learning and foundation-model baselines reported in Table I."""
+    """Factory for EEG deep learning and foundation-model baselines reported in Table II."""
     key = name.lower()
     if key == "medformer":
         return Medformer(n_chans=n_chans, n_times=n_times, **kwargs)

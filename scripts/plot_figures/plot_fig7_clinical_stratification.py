@@ -1,18 +1,7 @@
-"""Generate IEEE TNSRE-compliant Figure 6 v2 (Clinical Stratification & External Validation):
-  fig6_clinical_stratification_iowa_telaviv_v2.{png,pdf}
+"""Generate Fig. 7: PD clinical stratification and continuous severity axes across Iowa and Tel Aviv.
 
-DOES NOT overwrite fig6_clinical_stratification_iowa_telaviv.{png,pdf}.
-Upgrades vs original:
-  - Unified paper palette: S0 = warm ochre gold (#C09A58 / #8C6A2E),
-    S1 = muted terracotta (#B85D5A / #8E3534) (never blue, avoiding confusion with HC).
-  - Panels (a) and (c): upgraded from boxplots + side diamond bars to half-violin
-    Raincloud plots (left KDE + slim center boxplot with white median + right jittered points),
-    matching Fig 4 v3 & Fig 5 v2 across the paper.
-  - Parenthesized IEEE panel labels (a)-(d), concise sentence-case titles without
-    parenthesized sample-size/cohort metadata.
-  - Removed underscore code variable names ('PC2_OOF + PC18_WinSD' -> 'Dual cognitive axis (z)'),
-    tick-level Mean +/- SD / (n = ...), and multi-line gray stat boxes.
-  - Print-ready IEEE TNSRE two-column typography (>= 7.5 pt at 18.2 cm width).
+Outputs:
+  fig7_clinical_stratification.{png,pdf}
 """
 from pathlib import Path
 
@@ -33,12 +22,12 @@ from scipy.stats import gaussian_kde, t as student_t
 BASE = resolve_path(_CFG['paths']['results_dir'])
 IOWA_SUB_DIR = BASE / 'pd_subtyping'
 TV_SUB_DIR = BASE / 'telaviv_pd_subtyping'
-FIG_DIR = BASE / 'sci_figures'
+FIG_DIR = resolve_path(_CFG['paths']['figures_output_dir'])
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # ---------------------------------------------------------------------------
-# Styling (IEEE TNSRE publication aesthetic, unified with Fig 1-5)
+# Styling (IEEE TNSRE publication aesthetic, unified across Figs. 2-8)
 # ---------------------------------------------------------------------------
 plt.rcParams.update({
     'font.family': 'sans-serif',
@@ -479,8 +468,8 @@ def main():
         ha='center', va='bottom', fontsize=10.8, fontweight='bold', color='#1C2833',
     )
 
-    # Save PNG (300 dpi) + editable PDF (NEVER overwrite original)
-    stem = 'fig6_clinical_stratification_iowa_telaviv_v2'
+    # Save PNG (300 dpi) and editable PDF
+    stem = 'fig7_clinical_stratification'
     out_png = FIG_DIR / f'{stem}.png'
     out_pdf = FIG_DIR / f'{stem}.pdf'
 

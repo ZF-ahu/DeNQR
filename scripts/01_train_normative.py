@@ -1,8 +1,8 @@
-"""Step 1: Train Site-Deconfounded Conditional Neural Quantile Regression (DeNQR) models.
+"""Step 1: Train Deconfounded Normative Quantile Regression (DeNQR) models (Section III-A).
 
-Fits leak-free biological-preserving site offsets (CHBMP, Dortmund, MCEF, TDBRAIN)
-and trains both 128D neurophysiological and 24D deep latent DeNQR models with
-conformal calibration on held-out healthy controls.
+Jointly estimates additive site offsets and demographic effects across the four healthy cohorts
+(CHBMP, Dortmund, MCEF, TDBRAIN) and trains conditional diagonal PICNN models in both the 128D
+neurophysiological and 24D frozen CBraMod latent spaces.
 
 Usage:
     python scripts/01_train_normative.py --config configs/default_paths.yaml
@@ -50,6 +50,7 @@ def main() -> None:
             batch_size=int(h_cfg.get("batch_size", 48)),
             inner_steps=int(h_cfg.get("inner_steps", 35)),
             lr=float(h_cfg.get("lr", 1e-3)),
+            weight_decay=float(h_cfg.get("weight_decay", 1e-4)),
             seed=int(h_cfg.get("seed", 20261105)),
         ).fit(meta.loc[fit_mask], y_mat[fit_mask], meta.loc[cal_mask], y_mat[cal_mask], deconfound_sites=True)
 

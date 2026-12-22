@@ -1,18 +1,7 @@
-"""Generate IEEE TNSRE-compliant Publication Figure 5 v2 (Deep Representation Interpretability):
-  fig5_deep_normative_interpretability_v2.{png,pdf}
+"""Generate Fig. 5: Interpretability of 24D foundation-model deviations and window-level MIL dynamics on Iowa (N = 138).
 
-DOES NOT overwrite the original fig5_deep_normative_interpretability.{png,pdf}.
-Strictly follows IEEE TNSRE minimal-text, print-width (18.2 cm, >= 7.5-8 pt) guidelines:
-  - Model name unified as DeNQR throughout (zero SiteDeconf leftovers).
-  - Parenthesized panel labels (a), (b), (c); short 2-3 word titles; zero stat boxes or code names.
-  - Panel (a): Paired diverging forest/lollipop plot of the 8 FDR-significant 24D latent PCs
-               (Raw vs DeNQR, HC3 age+sex adjusted d with 95% CI; gold diamonds mark the 2
-               DeNQR-only newly unlocked FDR PCs: PC6 and PC7).
-  - Panel (b): Balloon (circle-size-encoded) Latent-Physiology-MoCA correlation matrix
-               (clean horizontal band labels under Power / wPLI / MoCA; values printed ONLY
-               inside P < 0.01 significant circles for maximum readability).
-  - Panel (c): Option C1 dual full-cohort (HC vs PD) half-violin Raincloud plots matching Fig. 4d:
-               left = Dynamic 2s deviation norm ||z_t||_2; right = 50-fold OOF MIL attention coupling.
+Outputs:
+  fig5_interpretability.{png,pdf}
 """
 import json
 from pathlib import Path
@@ -34,7 +23,7 @@ SD_SCRATCH = resolve_path(_CFG['paths']['denqr_artifacts_dir'])
 SD_ARCHIVE = resolve_path(_CFG['paths']['results_dir'])
 PARTICIPANTS = resolve_path(_CFG['paths']['iowa_participants_tsv'])
 
-OUT_DIR = SD_ARCHIVE / 'sci_figures'
+OUT_DIR = resolve_path(_CFG['paths']['figures_output_dir'])
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 BANDS = ['delta', 'theta', 'alpha', 'beta']
@@ -56,7 +45,7 @@ plt.rcParams.update({
     'ps.fonttype': 42,
 })
 
-# Unified Morandi SCI palette matching Fig. 4
+# Unified Morandi SCI palette matching Fig. 3
 C_HC = '#2B5B84'      # Steel navy (HC / negative effect)
 C_PD = '#B85D5A'      # Muted terracotta (PD / positive effect)
 C_GOLD = '#C6923A'    # Warm ochre gold (DeNQR-only newly unlocked FDR PCs)
@@ -92,7 +81,7 @@ def hc3_effect_ci(X: np.ndarray, Y: np.ndarray):
 
 
 def draw_raincloud(ax, groups, colors, labels, rng, half_width=0.34):
-    """Clean half-violin (left) + slim boxplot (center) + jittered dots (right), matching Fig. 4d."""
+    """Clean half-violin (left) + slim boxplot (center) + jittered dots (right), matching Fig. 3(d)."""
     for idx, (vals, col) in enumerate(zip(groups, colors)):
         vals = np.asarray(vals, dtype=np.float64)
         # Left half-violin KDE
@@ -360,7 +349,7 @@ def main():
     for x_lbl, txt_lbl in [(0.012, '(a)'), (0.295, '(b)'), (0.680, '(c)')]:
         fig.text(x_lbl, 0.955, txt_lbl, fontsize=13.5, fontweight='bold', va='top', ha='left')
 
-    stem = 'fig5_deep_normative_interpretability_v2'
+    stem = 'fig5_interpretability'
     fig.savefig(OUT_DIR / f'{stem}.png', dpi=300, bbox_inches='tight', facecolor='white')
     fig.savefig(OUT_DIR / f'{stem}.pdf', bbox_inches='tight', facecolor='white')
     plt.close(fig)

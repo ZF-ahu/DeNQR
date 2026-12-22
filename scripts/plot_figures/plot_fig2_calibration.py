@@ -1,14 +1,7 @@
-"""Generate IEEE TNSRE-compliant Figure 1 v2: Site Deconfounding, Demographic Deconfounding, & Cross-Site Calibration
-  fig1_deconfounding_calibration_v2.{png,pdf}
+"""Generate Fig. 2: Multi-site normative calibration on the held-out healthy test split (N = 163).
 
-DOES NOT overwrite the original fig1_deconfounding_calibration.{png,pdf}.
-Upgrades vs v1:
-  - Unified model name 'DeNQR' across all three legends (zero Site-Adjusted C-NQR leftovers).
-  - IEEE parenthesized panel labels (a), (b), (c), top-aligned, with short 3-word sentence-case titles.
-  - Panel (a): removed the gray Max site |bias| box and y-tick sample-size parentheses (moved to Caption).
-  - Panel (b): kept concise 'FDR: 25 -> 0' and 'FDR: 17 -> 0'; removed redundant '/ 128' and 'Max |r|' line.
-  - Panel (c): removed x-tick sample-size parentheses; enlarged bar-top numbers & legend for 18.2 cm print legibility.
-  - Unified Morandi palette (#2B5B84 navy, #3E8E87 muted teal, #8E9AA6 slate gray).
+Outputs:
+  fig2_calibration.{png,pdf}
 """
 import json
 from pathlib import Path
@@ -29,7 +22,7 @@ from scipy.stats import pearsonr
 SD_DIR = resolve_path(_CFG['paths']['denqr_artifacts_dir'])
 NORM_DIR = resolve_path(_CFG['paths']['normative_reference_dir'])
 SD_OUT = resolve_path(_CFG['paths']['results_dir'])
-FIG_DIR = SD_OUT / 'sci_figures'
+FIG_DIR = resolve_path(_CFG['paths']['figures_output_dir'])
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 plt.rcParams.update({
@@ -299,7 +292,7 @@ def main():
     fig.text(0.352, letter_y, '(b)', fontsize=13.0, fontweight='bold', va='bottom', ha='left')
     fig.text(0.642, letter_y, '(c)', fontsize=13.0, fontweight='bold', va='bottom', ha='left')
 
-    stem = 'fig1_deconfounding_calibration_v2'
+    stem = 'fig2_calibration'
     out_png = FIG_DIR / f'{stem}.png'
     out_pdf = FIG_DIR / f'{stem}.pdf'
 

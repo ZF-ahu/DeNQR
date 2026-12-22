@@ -1,4 +1,8 @@
-"""Step 4: Zero-Leakage PD Subtyping in Iowa & Locked-Centroid External Validation in Tel Aviv (III.F).
+"""Step 4: Unsupervised PD Stratification in Iowa & Locked-Centroid Transfer to Tel Aviv (Section III-E; Fig. 7).
+
+Residualizes 24D latent PD deviations within each training fold against age, sex, and log 90th-percentile
+peak amplitude (when available in the input bundle), runs repeated 10-seed x 5-fold K=2 clustering, and
+evaluates clinical associations via Freedman-Lane permutation ANCOVA (2,000 permutations).
 
 Usage:
     python scripts/04_pd_subtyping.py --config configs/default_paths.yaml
@@ -28,12 +32,23 @@ def main() -> None:
     out_dir = resolve_path(cfg["paths"]["subtyping_output_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Discovery cohort (Iowa PD)
+    def _build_subtyping_cov(bundle, mask):
+        cov = bundle["demo"][mask].astype(np.float64)
+        if "qc_log" in bundle.files:
+            return np.column_stack([cov, bundle["qc_log"][mask].astype(np.float64)])
+        if "max_uv" in bundle.files:
+            p90 = np.quantile(bundle["max_uv"][mask].astype(np.float64), 0.9, axis=1)
+            return np.column_stack([cov, np.log1p(p90 / 100.0)])
+        return cov
+
+    # Discovery cohort (Iowa PD, N = 93)
     iw_pd_mask = iw["labels"].astype(int) == 1
     iw_pd_ids = iw["ids"].astype(str)[iw_pd_mask]
     iw_z24 = iw["z24_parts"][iw_pd_mask, 0, :].astype(np.float64)
-    iw_cov = iw["demo"][iw_pd_mask].astype(np.float64)
+    iw_cov = _build_subtyping_cov(iw, iw_pd_mask)
+    iw_demo = iw["demo"][iw_pd_mask].astype(np.float64)
     iw_sub = run_oof_consensus_subtyping(iw_z24, iw_cov, n_seeds=10, n_folds=5)
+    print(f"Iowa PD OOF K=2 stability: mean cross-seed ARI = {iw_sub['oof_ari']:.3f}")
 
     iw_df = pd.DataFrame(
         {
@@ -45,15 +60,16 @@ def main() -> None:
     if "MOCA" in iw_clin.columns:
         moca = iw_clin.reindex(iw_pd_ids)["MOCA"].to_numpy(dtype=np.float64)
         iw_df["MOCA"] = moca
-        stats_moca = freedman_lane_ancova(moca, iw_sub["consensus_labels"], iw_cov, n_perm=5000)
+        stats_moca = freedman_lane_ancova(moca, iw_sub["consensus_labels"], iw_demo, n_perm=2000)
         print(f"Iowa MoCA (S1 vs S0): adj d = {stats_moca['adj_d']:.2f}, perm P = {stats_moca['perm_p']:.4f}")
     iw_df.to_csv(out_dir / "iowa_pd_subtypes.csv", index=False)
 
-    # External validation (Tel Aviv PD using locked Iowa centroids)
+    # External validation (Tel Aviv PD, N = 100, using locked Iowa centroids)
     tv_pd_mask = tv["labels"].astype(int) == 1
     tv_pd_ids = tv["ids"].astype(str)[tv_pd_mask]
     tv_z24 = tv["z24_parts"][tv_pd_mask, 0, :].astype(np.float64)
-    tv_cov = tv["demo"][tv_pd_mask].astype(np.float64)
+    tv_cov = _build_subtyping_cov(tv, tv_pd_mask)
+    tv_demo = tv["demo"][tv_pd_mask].astype(np.float64)
     tv_ext = assign_locked_centroids(tv_z24, tv_cov, iw_sub["centroid_s0"], iw_sub["centroid_s1"])
 
     tv_df = pd.DataFrame(
@@ -68,7 +84,7 @@ def main() -> None:
             vals = tv_clin.reindex(tv_pd_ids)[col].to_numpy(dtype=np.float64)
             tv_df[col] = vals
             g = hedges_g(vals[tv_ext["labels"] == 0], vals[tv_ext["labels"] == 1])
-            anc = freedman_lane_ancova(vals, tv_ext["labels"], tv_cov, n_perm=5000)
+            anc = freedman_lane_ancova(vals, tv_ext["labels"], tv_demo, n_perm=2000)
             print(f"Tel Aviv {col}: Hedges' g = {g:+.2f}, perm P = {anc['perm_p']:.4f}")
     tv_df.to_csv(out_dir / "telaviv_pd_subtypes_locked.csv", index=False)
     print(f"Saved subtyping tables to {out_dir}")

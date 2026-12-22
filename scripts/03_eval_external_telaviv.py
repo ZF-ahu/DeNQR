@@ -1,8 +1,8 @@
-"""Step 3: Independent Clinical Cohort Evaluation in Tel Aviv (10-Seed x 5-Fold CV, Section III.E).
+"""Step 3: Independent External Clinical Cohort Evaluation in Tel Aviv (10-Seed x 5-Fold CV, Section III-F).
 
-Evaluates the 3-branch DeNQR ensemble trained and cross-validated within the independent
-Tel Aviv cohort (ds007526, N=128 full cohort & age/sex-matched subset N=54) using frozen
-normative deviation representations from Step 1.
+Evaluates the 3-branch DeNQR ensemble paired with a cohort-trained classifier on the independent,
+class-imbalanced Tel Aviv cohort (ds007526, N = 128: 100 PD, 28 HC) using frozen normative
+deviation mappings from Step 1, evaluated primarily by AUROC.
 
 Usage:
     python scripts/03_eval_external_telaviv.py --config configs/default_paths.yaml
@@ -61,9 +61,9 @@ def main() -> None:
     labels = tv["labels"].astype(int)
     demo = tv["demo"].astype(np.float64)
     x128 = tv["x128"].astype(np.float64)
+    draws128 = tv["draws128"].astype(np.float64) if "draws128" in tv.files else None
     z24_parts = tv["z24_parts"].astype(np.float64)
     z24_win = tv["z24_win"].astype(np.float32)
-    matched_mask = tv["matched_mask"].astype(bool) if "matched_mask" in tv.files else None
 
     part_path = resolve_path(cfg["paths"]["telaviv_fold_partitions_json"])
     if part_path.exists():
@@ -80,8 +80,20 @@ def main() -> None:
         te = ids.get_indexer(entry["test"])
         inner_vals = [np.flatnonzero(np.isin(tr, ids.get_indexer(g))) for g in entry["inner_validation"]]
 
-        br_a = BranchALR(n_bags=64, seed=seed * 1000 + fold).fit(x128[tr, 0], labels[tr], inner_vals)
-        p_a, wf = br_a.predict_proba(x128[te, 0], x128[te, 1], x128[te, 2])
+        br_a = BranchALR(n_bags=64, seed=seed * 1000 + fold).fit(
+            x128[tr, 0],
+            labels[tr],
+            inner_vals,
+            X_first=x128[tr, 1] if draws128 is not None else None,
+            X_last=x128[tr, 2] if draws128 is not None else None,
+            resampled_z=draws128[tr] if draws128 is not None else None,
+        )
+        p_a, wf = br_a.predict_proba(
+            x128[te, 0],
+            x128[te, 1],
+            x128[te, 2],
+            resampled_z=draws128[te] if draws128 is not None else None,
+        )
 
         br_b = BranchBLDA(n_bags=64, seed=seed * 1000 + fold).fit(x154[0][tr], labels[tr])
         p_b = br_b.predict_proba(x154[0][te], x154[1][te], x154[2][te], w_first=wf)
@@ -108,7 +120,6 @@ def main() -> None:
                     "fold": fold,
                     "id": ids[subj_idx],
                     "label": int(labels[subj_idx]),
-                    "matched": bool(matched_mask[subj_idx]) if matched_mask is not None else True,
                     "A_DeNQR": float(p_a[i_loc]),
                     "B_DeNQR": float(p_b[i_loc]),
                     "C_DeNQR": float(p_c[i_loc]),
@@ -119,18 +130,15 @@ def main() -> None:
     oof_df = pd.DataFrame(rows)
     oof_df.to_csv(out_dir / "telaviv_local_cv_oof_predictions.csv", index=False)
 
-    for subset_name, sub_df in [("Full (N=128)", oof_df), ("Matched", oof_df[oof_df["matched"]])]:
-        if len(sub_df) == 0:
-            continue
-        seed_metrics = pd.DataFrame(
-            [
-                compute_classification_metrics(g["label"].to_numpy(), g["Equal_DeNQR"].to_numpy())
-                for _, g in sub_df.groupby("seed")
-            ]
-        )
-        print(f"Tel Aviv Within-Cohort 10x5 CV [{subset_name}]:")
-        for col in seed_metrics.columns:
-            print(f"  {col:20s}: {seed_metrics[col].mean():.4f} +/- {seed_metrics[col].std(ddof=1):.4f}")
+    seed_metrics = pd.DataFrame(
+        [
+            compute_classification_metrics(g["label"].to_numpy(), g["Equal_DeNQR"].to_numpy())
+            for _, g in oof_df.groupby("seed")
+        ]
+    )
+    print(f"Tel Aviv Within-Cohort 10x5 CV (N={len(ids)}):")
+    for col in seed_metrics.columns:
+        print(f"  {col:20s}: {seed_metrics[col].mean():.4f} +/- {seed_metrics[col].std(ddof=1):.4f}")
 
 
 if __name__ == "__main__":

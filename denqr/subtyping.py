@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 from sklearn.cluster import KMeans
+from sklearn.metrics import adjusted_rand_score
 from sklearn.model_selection import KFold
 from sklearn.preprocessing import StandardScaler
 
@@ -33,11 +34,11 @@ def run_oof_consensus_subtyping(
     (higher mean L2 norm of residualized z24, or higher ``burden_anchor`` if provided).
     """
     n = len(z24_pd)
-    votes = np.zeros(n, dtype=np.float64)
-    counts = np.zeros(n, dtype=np.float64)
+    oof_mat = np.zeros((n_seeds, n), dtype=int)
 
     for s in range(n_seeds):
         kf = KFold(n_splits=n_folds, shuffle=True, random_state=base_seed + s)
+        oof_lbl = np.zeros(n, dtype=int)
         for tr, te in kf.split(z24_pd):
             r_tr, r_te = fit_apply_residualization(z24_pd[tr], cov_pd[tr], z24_pd[te], cov_pd[te])
             scaler = StandardScaler().fit(r_tr)
@@ -49,11 +50,17 @@ def run_oof_consensus_subtyping(
                 te_lbl = 1 - km.predict(x_te)
             else:
                 te_lbl = km.predict(x_te)
-            votes[te] += te_lbl
-            counts[te] += 1.0
+            oof_lbl[te] = te_lbl
+        oof_mat[s] = oof_lbl
 
-    prob_s1 = votes / np.maximum(counts, 1.0)
+    prob_s1 = oof_mat.mean(axis=0)
     consensus = (prob_s1 >= 0.5).astype(int)
+    pair_aris = [
+        float(adjusted_rand_score(oof_mat[i], oof_mat[j]))
+        for i in range(n_seeds)
+        for j in range(i + 1, n_seeds)
+    ]
+    oof_ari = float(np.mean(pair_aris)) if pair_aris else 1.0
 
     # Compute locked full-discovery centroids in residualized & standardized space
     r_all, _ = fit_apply_residualization(z24_pd, cov_pd, z24_pd, cov_pd)
@@ -65,6 +72,7 @@ def run_oof_consensus_subtyping(
     return {
         "consensus_labels": consensus,
         "prob_s1": prob_s1,
+        "oof_ari": oof_ari,
         "centroid_s0": centroid_s0,
         "centroid_s1": centroid_s1,
         "x_resid_std": x_all,

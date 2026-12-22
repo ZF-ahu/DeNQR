@@ -194,6 +194,15 @@ def extract_cbramod_regional_embeddings(
     return np.concatenate(out, axis=0).astype(np.float64)
 
 
-def project_pca24(embeddings_1000d: np.ndarray, pca_mean: np.ndarray, pca_components: np.ndarray) -> np.ndarray:
-    """Project 1000D regional CBraMod embeddings onto the healthy-fitted 24D PCA subspace."""
-    return (embeddings_1000d - pca_mean) @ pca_components.T
+def project_pca24(
+    embeddings_1000d: np.ndarray,
+    pca_mean: np.ndarray,
+    pca_components: np.ndarray,
+    scaler_mean: np.ndarray | None = None,
+    scaler_scale: np.ndarray | None = None,
+) -> np.ndarray:
+    """Standardize (when scaler statistics are provided) and project 1000D CBraMod embeddings to 24D PCA."""
+    x = np.asarray(embeddings_1000d, dtype=np.float64)
+    if scaler_mean is not None and scaler_scale is not None:
+        x = (x - scaler_mean) / np.maximum(scaler_scale, 1e-8)
+    return (x - pca_mean) @ pca_components.T

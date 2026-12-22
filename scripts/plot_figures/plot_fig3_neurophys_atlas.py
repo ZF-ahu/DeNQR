@@ -1,16 +1,7 @@
-"""Generate IEEE TNSRE-compliant Figure 4 v3 (Neurophysiological Deviation Atlas):
-  fig4_neurophys_deviation_atlas_v3.{png,pdf}
+"""Generate Fig. 3: Neurophysiological deviation atlas and individual heterogeneity on Iowa (N = 138).
 
-DOES NOT overwrite fig4_neurophys_deviation_atlas or fig4_neurophys_deviation_atlas_v2.
-Upgrades vs original:
-  - Unified model name 'DeNQR' throughout (replacing SiteDeconf and Dev).
-  - Parenthesized IEEE panel labels (a)-(d); concise sentence-case titles without parenthesized metadata.
-  - Panel (a): removed gray stat boxes & sample-size labels; kept borderless P values.
-  - Panels (b) & (c): concise 'Delta / Theta / Alpha / Beta' titles; removed repeated 'o FDR q<0.05' notes
-    (moved to Caption); enlarged regional tick labels.
-  - Panel (d): removed '(n = 45)/(n = 93)', removed duplicate 'Median: 6 vs 20', simplified overlap
-    topomap titles to 'theta overlap (z > 1.96)' and burden y-label to 'Extreme features (z > 1.96)'.
-  - Enlarged typography across all panels for crisp 18.2 cm two-column print legibility.
+Outputs:
+  fig3_neurophys_atlas.{png,pdf}
 """
 import json
 from pathlib import Path
@@ -33,7 +24,7 @@ from scipy.stats import gaussian_kde, kurtosis, mannwhitneyu, t as student_t, wi
 SD_DIR = resolve_path(_CFG['paths']['denqr_artifacts_dir'])
 BASE = resolve_path(_CFG['paths']['benchmarks_dir'])
 SD_OUT = BASE / 'sitedeconf_cnqr'
-FIG_DIR = SD_OUT / 'sci_figures'
+FIG_DIR = resolve_path(_CFG['paths']['figures_output_dir'])
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 CH_ORDER = ['Fp1', 'Fp2', 'F7', 'F3', 'Fz', 'F4', 'F8', 'T7', 'C3', 'C4', 'T8', 'P7', 'P3', 'P4', 'P8', 'O1', 'O2']
@@ -440,7 +431,7 @@ def main():
     ax_bur.spines['right'].set_visible(False)
     ax_bur.grid(axis='y', ls='--', lw=0.45, alpha=0.30)
 
-    stem = 'fig4_neurophys_deviation_atlas_v3'
+    stem = 'fig3_neurophys_atlas'
     fig.savefig(FIG_DIR / f'{stem}.png', dpi=300, bbox_inches='tight', facecolor='white')
     fig.savefig(FIG_DIR / f'{stem}.pdf', bbox_inches='tight', facecolor='white')
     plt.close(fig)

@@ -1,15 +1,7 @@
-"""Generate IEEE TNSRE-compliant Benchmark Comparison Figure v2:
-  fig_benchmark_acc_roc_v2.{png,pdf}
+"""Generate Fig. 4: PD-vs.-HC classification benchmark (accuracy and ROC curves) on Iowa (N = 138).
 
-DOES NOT overwrite the original fig_benchmark_acc_roc.{png,pdf}.
-Upgrades vs v1:
-  - Model name unified as DeNQR (replacing Ours).
-  - Parenthesized panel labels (a) and (b), top-aligned.
-  - Short 2-word panel titles: 'Diagnostic accuracy' and 'ROC curves'.
-  - Removed the 2-line gray statistical method box in Panel (a) (moved to Caption);
-    tightened x-axis right limit so bars & text scale crisply at 18.2 cm IEEE two-column print width.
-  - Panel (b): simplified axis labels ('False positive rate', 'True positive rate') while keeping
-    'Model (AUROC +/- SD)' legend with larger print-ready typography.
+Outputs:
+  fig4_benchmark_acc_roc.{png,pdf}
 """
 from pathlib import Path
 
@@ -26,7 +18,7 @@ from sklearn.metrics import accuracy_score, roc_auc_score, roc_curve
 
 BASE = resolve_path(_CFG['paths']['benchmarks_dir'])
 SD_OUT = BASE / 'sitedeconf_cnqr'
-OUT_DIR = SD_OUT / 'sci_figures'
+OUT_DIR = resolve_path(_CFG['paths']['figures_output_dir'])
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 plt.rcParams.update({
@@ -290,7 +282,7 @@ def main():
     fig.text(0.018, 0.960, '(a)', fontsize=13.5, fontweight='bold', va='top', ha='left')
     fig.text(0.585, 0.960, '(b)', fontsize=13.5, fontweight='bold', va='top', ha='left')
 
-    stem = 'fig_benchmark_acc_roc_v2'
+    stem = 'fig4_benchmark_acc_roc'
     fig.savefig(OUT_DIR / f'{stem}.png', dpi=300, bbox_inches='tight', facecolor='white')
     fig.savefig(OUT_DIR / f'{stem}.pdf', bbox_inches='tight', facecolor='white')
     plt.close(fig)

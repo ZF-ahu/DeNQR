@@ -41,21 +41,20 @@ REQUIRED_KEYS = [
 ]
 
 PIPELINE_STEPS = {
-    "1": ("Train 128D & 24D DeNQR normative models", "scripts/01_train_normative.py"),
-    "2": ("Run 10x5 CV benchmarks, ablations & permutation tests", "scripts/02_run_benchmarks_and_ablations.py"),
-    "3": ("Evaluate independent Tel Aviv cohort (10x5 CV)", "scripts/03_eval_external_telaviv.py"),
-    "4": ("Run OOF PD subtyping & locked-centroid validation", "scripts/04_pd_subtyping.py"),
+    "1": ("Train 128D & 24D DeNQR normative models (Section III-A)", "scripts/01_train_normative.py"),
+    "2": ("Run Iowa 10x5 CV benchmarks & ablations (Sections III-C--III-D)", "scripts/02_run_benchmarks_and_ablations.py"),
+    "3": ("Evaluate independent Tel Aviv cohort (10x5 CV, Section III-F)", "scripts/03_eval_external_telaviv.py"),
+    "4": ("Run Iowa OOF PD subtyping & Tel Aviv locked-centroid transfer (Section III-E)", "scripts/04_pd_subtyping.py"),
 }
 
 FIGURE_SCRIPTS = [
-    "scripts/plot_figures/plot_fig2_deconfounding_calibration.py",
-    "scripts/plot_figures/plot_fig3_normative_centiles.py",
-    "scripts/plot_figures/plot_fig4_neurophys_deviation_atlas.py",
-    "scripts/plot_figures/plot_fig5_deep_interpretability.py",
-    "scripts/plot_figures/plot_fig6_benchmark_acc_roc.py",
+    "scripts/plot_figures/plot_fig2_calibration.py",
+    "scripts/plot_figures/plot_fig3_neurophys_atlas.py",
+    "scripts/plot_figures/plot_fig4_benchmark_acc_roc.py",
+    "scripts/plot_figures/plot_fig5_interpretability.py",
+    "scripts/plot_figures/plot_fig6_window_occupancy.py",
     "scripts/plot_figures/plot_fig7_clinical_stratification.py",
-    "scripts/plot_figures/plot_fig8_heterogeneity_complementarity.py",
-    "scripts/plot_figures/plot_fig_s1_window_state_space.py",
+    "scripts/plot_figures/plot_fig8_external_complementarity.py",
 ]
 
 

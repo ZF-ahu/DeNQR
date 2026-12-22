@@ -1,15 +1,7 @@
-"""Generate IEEE TNSRE-compliant Full-Cohort (N = 138) 2D EEG Window State-Space Occupancy Map v2:
-  fig_window_trajectories_2d_v2.{png,pdf}
+"""Generate Fig. 6: Full-cohort 2-s window occupancy in the 24D DeNQR latent space on Iowa (N = 138).
 
-DOES NOT overwrite the original exemplar-based fig_window_trajectories_2d.{png,pdf}.
-Upgrades vs v1:
-  - Replaces 3 single exemplars with the ENTIRE Iowa cohort (N = 138: 45 HC / 56 PD S0 / 37 PD S1,
-    all 6,900 2s windows + all 138 individual subject centroids), eliminating cherry-picking risk.
-  - Strictly follows IEEE TNSRE minimal-text guidelines:
-      * Parenthesized panel labels (a)-(d), single-line titles ('HC', 'PD S0', 'PD S1', 'Group overlay').
-      * Zero boxed stat walls or gray subtitles inside panels (full quantitative stats in Caption).
-      * Clean integer ticks (-5, 0, 5, 10) and print-scaled typography (>= 7.5 pt at 18.2 cm width).
-      * Unified Morandi palette matching Figs. 4-5.
+Outputs:
+  fig6_window_occupancy.{png,pdf}
 """
 from pathlib import Path
 
@@ -29,7 +21,7 @@ from sklearn.decomposition import PCA
 
 SD_SCRATCH = resolve_path(_CFG['paths']['denqr_artifacts_dir'])
 SD_ARCHIVE = resolve_path(_CFG['paths']['results_dir'])
-OUT_DIR = SD_ARCHIVE / 'sci_figures'
+OUT_DIR = resolve_path(_CFG['paths']['figures_output_dir'])
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 plt.rcParams.update({
@@ -239,7 +231,7 @@ def main():
         ncol=6, frameon=False, fontsize=10.2, handlelength=1.6, handletextpad=0.45, columnspacing=1.35,
     )
 
-    stem = 'fig_window_trajectories_2d_v2'
+    stem = 'fig6_window_occupancy'
     fig.savefig(OUT_DIR / f'{stem}.png', dpi=300, bbox_inches='tight', facecolor='white')
     fig.savefig(OUT_DIR / f'{stem}.pdf', bbox_inches='tight', facecolor='white')
     plt.close(fig)

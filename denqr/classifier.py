@@ -48,6 +48,17 @@ def _pool_halves(scores_halves: np.ndarray, stab_diff: np.ndarray, strength: flo
     return w_first * scores_halves[:, 0] + (1.0 - w_first) * scores_halves[:, 1], w_first
 
 
+def _stability_diff_from_draws(clf, X_ref: np.ndarray, resampled_z: np.ndarray) -> np.ndarray:
+    """Compute (sigma_2 - sigma_1) / (sigma_1 + sigma_2) from within-half resampled z128 draws."""
+    # resampled_z: (n_subj, 2, n_draws, 128); X_ref: (n_subj, 130) with [demo(2), z128(128)]
+    demo = np.broadcast_to(X_ref[:, None, None, :2], (*resampled_z.shape[:-1], 2))
+    flat = np.concatenate([demo, resampled_z], axis=-1).reshape(-1, X_ref.shape[-1])
+    sc = clf.predict_proba(flat)[:, 1].reshape(resampled_z.shape[:-1])
+    sd = sc.std(axis=2, ddof=1)
+    tot = sd.sum(axis=1)
+    return np.divide(sd[:, 1] - sd[:, 0], tot, out=np.zeros_like(tot), where=tot > 0)
+
+
 class BranchALR:
     """Branch A: 64-bag stability-weighted L2 Logistic Regression on 128D DeNQR deviations."""
 
@@ -60,18 +71,49 @@ class BranchALR:
         self.best_strength: float = 0.0
         self.models: list = []
 
-    def fit(self, X_full: np.ndarray, y: np.ndarray, inner_val_splits: list[np.ndarray] | None = None) -> "BranchALR":
+    def fit(
+        self,
+        X_full: np.ndarray,
+        y: np.ndarray,
+        inner_val_splits: list[np.ndarray] | None = None,
+        X_first: np.ndarray | None = None,
+        X_last: np.ndarray | None = None,
+        resampled_z: np.ndarray | None = None,
+    ) -> "BranchALR":
         y = np.asarray(y, dtype=int)
         n = len(y)
         if inner_val_splits is not None:
             aucs = {c: [] for c in self.c_grid}
+            fold_models: dict[float, list] = {c: [] for c in self.c_grid}
             for val_idx in inner_val_splits:
                 tr_mask = np.ones(n, dtype=bool)
                 tr_mask[val_idx] = False
                 for c in self.c_grid:
                     clf = _make_lr(c).fit(X_full[tr_mask], y[tr_mask])
                     aucs[c].append(roc_auc_score(y[val_idx], clf.decision_function(X_full[val_idx])))
+                    fold_models[c].append(clf)
             self.best_c = max(self.c_grid, key=lambda c: float(np.mean(aucs[c])))
+
+            if X_first is not None and X_last is not None and resampled_z is not None:
+                halves_val = np.concatenate(
+                    [
+                        np.column_stack(
+                            [m.predict_proba(X_first[vi])[:, 1], m.predict_proba(X_last[vi])[:, 1]]
+                        )
+                        for m, vi in zip(fold_models[self.best_c], inner_val_splits)
+                    ]
+                )
+                diffs_val = np.concatenate(
+                    [
+                        _stability_diff_from_draws(m, X_full[vi], resampled_z[vi])
+                        for m, vi in zip(fold_models[self.best_c], inner_val_splits)
+                    ]
+                )
+                y_val = y[np.concatenate(inner_val_splits)]
+                self.best_strength = max(
+                    self.strength_grid,
+                    key=lambda s: int(((_pool_halves(halves_val, diffs_val, s)[0] > 0.5) == y_val).sum()),
+                )
 
         rng = np.random.default_rng(self.seed)
         pos = np.flatnonzero(y == 1)
@@ -88,21 +130,27 @@ class BranchALR:
         X_first: np.ndarray | None = None,
         X_last: np.ndarray | None = None,
         stab_diff: np.ndarray | None = None,
+        resampled_z: np.ndarray | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
-        preds = []
-        wf = np.full(len(X_full), 0.5, dtype=np.float64)
+        preds, wfs = [], []
         for clf in self.models:
             if X_first is not None and X_last is not None:
                 p1 = clf.predict_proba(X_first)[:, 1]
                 p2 = clf.predict_proba(X_last)[:, 1]
-                if stab_diff is not None and self.best_strength > 0:
-                    p, wf = _pool_halves(np.column_stack([p1, p2]), stab_diff, self.best_strength)
+                diff = stab_diff
+                if diff is None and resampled_z is not None:
+                    diff = _stability_diff_from_draws(clf, X_full, resampled_z)
+                if diff is not None and self.best_strength > 0:
+                    p, wf = _pool_halves(np.column_stack([p1, p2]), diff, self.best_strength)
                 else:
                     p = 0.5 * (p1 + p2)
+                    wf = np.full(len(X_full), 0.5, dtype=np.float64)
                 preds.append(p)
+                wfs.append(wf)
             else:
                 preds.append(clf.predict_proba(X_full)[:, 1])
-        return np.mean(preds, axis=0), wf
+                wfs.append(np.full(len(X_full), 0.5, dtype=np.float64))
+        return np.mean(preds, axis=0), np.mean(wfs, axis=0)
 
 
 class BranchBLDA:

@@ -1,13 +1,13 @@
-"""DeNQR: Site-Deconfounded Conditional Neural Quantile Regression (PICNN + Semi-Dual OT).
+"""DeNQR: Deconfounded Normative Quantile Regression (PICNN + Semi-Dual OT).
 
 Implements:
-  1. Biological-preserving site-offset estimation (weighted sum-to-zero constraint,
-     preserving cubic age, sex, and age-by-sex trajectories).
-  2. Partially Input Convex Neural Network (PICNN) potentials with conditional diagonal
-     quadratic regularization (strongly convex in latent u).
-  3. Semi-dual optimal transport loss via L-BFGS inner conjugate solver (Danskin theorem).
+  1. OLS joint estimation of additive site offsets and demographic effects under the
+     weighted sum-to-zero constraint (sum_s n_s * gamma_s = 0).
+  2. Two-layer Softplus Partially Input Convex Neural Network (PICNN) potentials with
+     conditional diagonal quadratic curvature (floor = 0.02, strictly convex in latent u).
+  3. Semi-dual optimal transport objective solved with inner L-BFGS and outer AdamW.
   4. Exact algebraic inference-only quantile map (FrozenQuantileMap) validated against autograd.
-  5. Conformal tail calibration and standardized z-score / CRPS evaluation.
+  5. Continuity-corrected empirical-CDF z-scoring (K = 4,096 antithetic Gaussian draws).
 """
 from __future__ import annotations
 
@@ -277,7 +277,7 @@ def empirical_crps(samples: np.ndarray, observation: np.ndarray) -> np.ndarray:
 
 
 class DeNQRModel:
-    """High-level Site-Deconfounded Conditional Neural Quantile Regression wrapper."""
+    """High-level Deconfounded Normative Quantile Regression (DeNQR) wrapper."""
 
     def __init__(
         self,
@@ -286,6 +286,7 @@ class DeNQRModel:
         batch_size: int = 48,
         inner_steps: int = 35,
         lr: float = 1e-3,
+        weight_decay: float = 1e-4,
         seed: int = 20261105,
         reference_seed: int = 20261107,
         architecture: str = "conditional_diagonal",
@@ -295,6 +296,7 @@ class DeNQRModel:
         self.batch_size = batch_size
         self.inner_steps = inner_steps
         self.lr = lr
+        self.weight_decay = weight_decay
         self.seed = seed
         self.reference_seed = reference_seed
         self.architecture = architecture
@@ -358,7 +360,7 @@ class DeNQRModel:
         else:
             self.model = PICNNPotential(d, conditions=2, width=self.width).double()
 
-        opt = torch.optim.Adam(self.model.parameters(), lr=self.lr)
+        opt = torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=self.weight_decay)
         n = len(x_white)
         for _ in range(self.epochs):
             order = rng.permutation(n)
@@ -386,11 +388,11 @@ class DeNQRModel:
         self,
         meta: pd.DataFrame,
         y: np.ndarray,
-        draws: int = 2048,
+        draws: int = 4096,
         chunk: int = 16,
         apply_known_site_offsets: bool = True,
     ) -> np.ndarray:
-        """Compute marginal normative z-scores via FrozenQuantileMap Monte Carlo draws."""
+        """Compute marginal normative z-scores via FrozenQuantileMap empirical CDF (K = 4,096 default)."""
         assert self.model is not None
         torch.set_default_dtype(torch.float64)
         y_arr = np.asarray(y, dtype=np.float64)
@@ -401,7 +403,12 @@ class DeNQRModel:
         cond = self._encode_age_sex(meta, t["age_mean"], t["age_scale"])
         engine = FrozenQuantileMap(self.model, t["reverse"], cond)
         d = t["dim"]
-        ref = _as_f64(np.random.default_rng(self.reference_seed).standard_normal((draws, d)))
+        rng = np.random.default_rng(self.reference_seed)
+        if draws % 2 == 0:
+            half = rng.standard_normal((draws // 2, d))
+            ref = _as_f64(np.vstack([half, -half]))
+        else:
+            ref = _as_f64(rng.standard_normal((draws, d)))
         obs_std = (y_arr - t["mean"]) / t["scale"]
 
         z_out = np.empty_like(obs_std, dtype=np.float64)

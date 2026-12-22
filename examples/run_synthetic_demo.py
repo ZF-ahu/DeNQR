@@ -3,8 +3,8 @@
 Demonstrates without requiring any external clinical EEG downloads:
   1. 128D neurophysiological feature extraction (68D PSD + 60D debiased squared wPLI)
      from synthetic 17-channel, 200 Hz, 2-second EEG epochs.
-  2. Multi-site healthy normative training with biological-preserving site deconfounding
-     (4 sites: SiteA-SiteD) + FrozenQuantileMap autograd parity verification.
+  2. Multi-site healthy normative training with OLS site-offset deconfounding
+     (4 sites: CHBMP, Dortmund, MCEF, TDBRAIN) + FrozenQuantileMap autograd parity verification.
   3. Normative z-score inference on a simulated PD vs HC clinical cohort with two
      heterogeneous subtypes (S0 mild, S1 severe).
   4. Multiscale 3-branch classification (Branch A LR + Branch B LDA + Branch C WindowMIL)
@@ -27,7 +27,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from baselines.sa_cfm import MicrostateTransformerFlow, OTCFMLoss, reverse_integrate_ode
+from baselines.sa_cfm import OTCFMLoss, build_sa_cfm_24d, build_sa_cfm_128d, reverse_integrate_ode
 from baselines.eeg_models import Medformer
 from denqr.classifier import (
     BranchALR,
@@ -134,17 +134,22 @@ def main() -> None:
     ext = assign_locked_centroids(ext_z24, ext_cov, sub["centroid_s0"], sub["centroid_s1"])
     ext_ctt = 100.0 + 30.0 * (np.arange(60) >= 30) + rng.normal(0.0, 25.0, 60)
     g_ext = hedges_g(ext_ctt[ext["labels"] == 0], ext_ctt[ext["labels"] == 1])
-    print(f"      Discovery MoCA adj d={anc['adj_d']:.2f} (P={anc['perm_p']:.4f}) | External Hedges' g={g_ext:+.2f}")
+    print(
+        f"      Discovery ARI={sub['oof_ari']:.3f}, MoCA adj d={anc['adj_d']:.2f} "
+        f"(P={anc['perm_p']:.4f}) | External Hedges' g={g_ext:+.2f}"
+    )
 
-    print("[5/5] Smoke-checking baseline architectures (Medformer & SA-CFM)...")
+    print("[5/5] Smoke-checking baseline architectures (Medformer & 128D/24D SA-CFM)...")
     torch.set_default_dtype(torch.float32)
     med_out = Medformer(n_chans=17, n_times=400)(torch.randn(4, 17, 400))
     assert med_out.shape == (4, 1)
-    cfm = MicrostateTransformerFlow(embed_dim=32, num_heads=4, num_layers=2)
-    loss_cfm = OTCFMLoss()(cfm, torch.randn(4, 27), torch.randn(4, 1))
-    z_cfm = reverse_integrate_ode(lambda x, t, c: cfm(x, t, c), torch.randn(4, 27), torch.randn(4, 1), num_steps=5)
-    assert np.isfinite(loss_cfm.item()) and z_cfm.shape == (4, 27)
-    print(f"      Baseline smoke checks passed (SA-CFM loss={loss_cfm.item():.3f}).")
+    cfm128 = build_sa_cfm_128d(embed_dim=32, num_heads=4, num_layers=2, cond_dim=2)
+    loss_128 = OTCFMLoss()(cfm128, torch.randn(4, 128), torch.randn(4, 2))
+    z_128 = reverse_integrate_ode(lambda x, t, c: cfm128(x, t, c), torch.randn(4, 128), torch.randn(4, 2), num_steps=5)
+    cfm24 = build_sa_cfm_24d(embed_dim=32, num_heads=4, num_layers=2, cond_dim=2)
+    z_24 = reverse_integrate_ode(lambda x, t, c: cfm24(x, t, c), torch.randn(4, 24), torch.randn(4, 2), num_steps=5)
+    assert np.isfinite(loss_128.item()) and z_128.shape == (4, 128) and z_24.shape == (4, 24)
+    print(f"      Baseline smoke checks passed (SA-CFM 128D loss={loss_128.item():.3f}).")
     print(f"\nALL CHECKS PASSED in {time.time() - t0:.1f} s.")
 
 

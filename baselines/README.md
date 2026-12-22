@@ -1,11 +1,12 @@
 # Baseline Models
 
-This directory contains the benchmark comparison baselines reported alongside **DeNQR** in Table I and Fig. 6:
+This directory contains the benchmark comparison baselines reported alongside **DeNQR** in Table II and Fig. 4:
 
 - **`eeg_models.py`**:
-  - End-to-end EEG deep learning architectures: `EEGNet`, `ShallowFBCSPNet`, `EEGConformer`, `Medformer`.
-  - Pretrained EEG foundation-model baselines (best-performing frozen feature + Gated-Attention MIL protocol): `LaBraMFrozenMIL` (`LaBraM (MIL)`) and `CBraModFrozenMIL` (`CBraMod (MIL)`).
-- **`sa_cfm.py`**: Structure-Aware Transformer Flow Matching (`SA-CFM`) normative modeling baseline on 27-dimensional EEG microstate features with RK4 reverse ODE integration.
+  - End-to-end EEG deep learning architectures: `EEGNet`, `ShallowConvNet` (`ShallowFBCSPNet`), `EEGConformer`, and `Medformer`.
+  - Frozen pretrained EEG foundation-model baselines with Gated-Attention MIL: `LaBraMFrozenMIL` (`LaBraM`) and `CBraModFrozenMIL` (`CBraMod`).
+- **`sa_cfm.py`**:
+  - Structure-Aware Transformer Flow Matching (`StructuredTokenFlow`, `SA-CFM`) normative baseline operating on the **same 128D neurophysiological features (8 band/modality tokens) and 24D frozen CBraMod latent features (4 tokens)** as DeNQR, conditioned on age and sex with 50-step RK4 backward ODE integration, and paired with the same downstream three-branch classifier.
 
 ## Third-Party Weights & Attribution
 

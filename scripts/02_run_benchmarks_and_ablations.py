@@ -1,10 +1,9 @@
-"""Step 2: Run 10-seed x 5-fold 3-Branch DeNQR Classification, Ablations & Permutation Tests (III.C-III.D).
+"""Step 2: Run 10-seed x 5-fold 3-Branch DeNQR Classification, Ablations & Permutation Tests (Sections III-C--III-D; Tables II--III).
 
 Evaluates:
   - Full 3-branch equal-weight DeNQR ensemble: (P_A + P_B + P_C) / 3
-  - Branch ablations (w/o C, w/o B, w/o A, single branches A, B, C)
-  - Modality ablations (128D-only, 24D-only, pure-EEG without demographics)
-  - Subject-level paired two-sided sign-flip permutation tests (50,000 flips) + BH-FDR.
+  - Branch ablations (w/o MIL, w/o LDA, w/o LR, single branches A, B, C)
+  - Subject-level paired two-sided sign-flip permutation tests (50,000 permutations) + BH-FDR.
 
 Usage:
     python scripts/02_run_benchmarks_and_ablations.py --config configs/default_paths.yaml
@@ -45,6 +44,7 @@ def main() -> None:
     labels = data["labels"].astype(int)
     demo = data["demo"].astype(np.float64)
     x128 = data["x128"].astype(np.float64)          # (N, 3, 130): [demo(2), z128(128)]
+    draws128 = data["draws128"].astype(np.float64) if "draws128" in data.files else None
     z24_parts = data["z24_parts"].astype(np.float64)  # (N, 3, 24)
     z24_win = data["z24_win"].astype(np.float32)    # (N, 50, 24)
     partitions = json.loads(part_json.read_text(encoding="utf-8"))
@@ -58,9 +58,21 @@ def main() -> None:
         te = ids.get_indexer(entry["test"])
         inner_vals = [np.flatnonzero(np.isin(tr, ids.get_indexer(g))) for g in entry["inner_validation"]]
 
-        # Branch A: 64-bag L2-LR on 128D
-        br_a = BranchALR(n_bags=64, seed=seed * 1000 + fold).fit(x128[tr, 0], labels[tr], inner_vals)
-        p_a, wf = br_a.predict_proba(x128[te, 0], x128[te, 1], x128[te, 2])
+        # Branch A: 64-bag stability-weighted L2-LR on 128D
+        br_a = BranchALR(n_bags=64, seed=seed * 1000 + fold).fit(
+            x128[tr, 0],
+            labels[tr],
+            inner_vals,
+            X_first=x128[tr, 1] if draws128 is not None else None,
+            X_last=x128[tr, 2] if draws128 is not None else None,
+            resampled_z=draws128[tr] if draws128 is not None else None,
+        )
+        p_a, wf = br_a.predict_proba(
+            x128[te, 0],
+            x128[te, 1],
+            x128[te, 2],
+            resampled_z=draws128[te] if draws128 is not None else None,
+        )
 
         # Branch B: 64-bag Shrinkage-LDA on 154D
         br_b = BranchBLDA(n_bags=64, seed=seed * 1000 + fold).fit(x154[0][tr], labels[tr])

@@ -1,20 +1,7 @@
-"""Generate IEEE TNSRE-compliant Figure 7 v2 (Heterogeneity, Cross-Site Concordance & 3-Branch Complementarity):
-  fig7_heterogeneity_crosssite_complementarity_v2.{png,pdf}
+"""Generate Fig. 8: Subtype-resolved burden, cross-site concordance, and multi-branch complementarity.
 
-DOES NOT overwrite fig7_heterogeneity_crosssite_complementarity.{png,pdf}.
-Upgrades vs original:
-  - Unified paper palette throughout: HC = steel navy (#2B5B84),
-    PD S0 = warm ochre gold (#C09A58), PD S1 = muted terracotta (#B85D5A).
-  - Panel (a): upgraded from boxplots to 3-group half-violin Raincloud plots,
-    removed gray 3-line stat box & parenthesized x-tick means, tightened y-axis
-    with crisp S0 vs S1 bracket (P = 0.0017), unified Morandi warm-red topomap ramp.
-  - Panel (b): eliminated duplicate r/P reporting by merging full stats into a single
-    borderless upper-left legend; cleaned ticks and topomap titles ('Iowa' / 'Tel Aviv').
-  - Panels (c) & (d): concise sentence-case titles without sample-size clutter,
-    single-line math axis labels ('Linear branch mean (P_A + P_B)/2'), removed gray
-    code-style boxes in favor of 2 clean borderless highlight lines ('S1: 100%' &
-    'Rescued S0'), and clean borderless legends without (n = ...).
-  - Parenthesized IEEE panel labels (a)-(d) and print-ready two-column typography.
+Outputs:
+  fig8_external_complementarity.{png,pdf}
 """
 import json
 from pathlib import Path
@@ -39,14 +26,14 @@ SD_DIR = resolve_path(_CFG['paths']['denqr_artifacts_dir'])
 SD_OUT = resolve_path(_CFG['paths']['results_dir'])
 SUB_DIR = SD_OUT / 'pd_subtyping'
 TV_SUB_DIR = SD_OUT / 'telaviv_pd_subtyping'
-FIG_DIR = SD_OUT / 'sci_figures'
+FIG_DIR = resolve_path(_CFG['paths']['figures_output_dir'])
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 
 CH_ORDER = ['Fp1', 'Fp2', 'F7', 'F3', 'Fz', 'F4', 'F8', 'T7', 'C3', 'C4', 'T8', 'P7', 'P3', 'P4', 'P8', 'O1', 'O2']
 
 # ---------------------------------------------------------------------------
-# Styling (IEEE TNSRE publication aesthetic, unified with Fig 1-6)
+# Styling (IEEE TNSRE publication aesthetic, unified across Figs. 2-8)
 # ---------------------------------------------------------------------------
 plt.rcParams.update({
     'font.family': 'sans-serif',
@@ -435,7 +422,7 @@ def main():
     print(f'Tel Aviv complementarity (N={len(grp_tv)}: HC={(grp_tv==-1).sum()}, S0={(grp_tv==0).sum()}, S1={(grp_tv==1).sum()}): '
           f'HC_FP_rescued={tv_res[0]}, S0_FN_rescued={tv_res[1]}, S1_hit={tv_res[2]}/{tv_res[3]}')
 
-    stem = 'fig7_heterogeneity_crosssite_complementarity_v2'
+    stem = 'fig8_external_complementarity'
     out_png = FIG_DIR / f'{stem}.png'
     out_pdf = FIG_DIR / f'{stem}.pdf'
 

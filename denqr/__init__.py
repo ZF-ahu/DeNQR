@@ -1,4 +1,4 @@
-"""DeNQR: Site-Deconfounded Conditional Neural Quantile Regression for EEG Normative Modeling."""
+"""DeNQR: Deconfounded Normative Quantile Regression for Resting EEG."""
 
 from denqr.config import load_config
 from denqr.features import (

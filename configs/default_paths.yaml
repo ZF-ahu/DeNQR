@@ -40,6 +40,8 @@ normative_training:
   batch_size: 48
   inner_steps: 35
   lr: 0.001
+  weight_decay: 0.0001
+  draws: 4096
   seed: 20261105
   reference_seed: 20261107
   architecture: "conditional_diagonal"
