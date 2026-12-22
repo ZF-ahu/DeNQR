@@ -22,8 +22,6 @@ import pandas as pd
 from scipy.stats import gaussian_kde, kurtosis, mannwhitneyu, t as student_t, wilcoxon
 
 SD_DIR = resolve_path(_CFG['paths']['denqr_artifacts_dir'])
-BASE = resolve_path(_CFG['paths']['benchmarks_dir'])
-SD_OUT = BASE / 'sitedeconf_cnqr'
 FIG_DIR = resolve_path(_CFG['paths']['figures_output_dir'])
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -108,12 +106,12 @@ def draw_half_violin(ax, vals, pos, width, color, side='left'):
 
 
 def main():
-    iw = np.load(SD_DIR / 'iowa_sitedeconf_inputs.npz', allow_pickle=False)
+    iw = np.load(resolve_path(_CFG['paths']['iowa_denqr_inputs_npz']), allow_pickle=False)
     y = iw['labels'].astype(int)
     demo = iw['demo'].astype(np.float64)
     raw128 = iw['raw128'][:, 0, :].astype(np.float64)
     z128 = iw['x128'][:, 0, 2:].astype(np.float64)
-    feat128 = json.loads((SD_DIR / 'fusion128_sitedeconf' / 'refit' / 'model.json').read_text(encoding='utf-8'))['features']
+    feat128 = json.loads((SD_DIR / 'denqr_128d' / 'model.json').read_text(encoding='utf-8'))['features']
 
     X_des = np.column_stack([np.ones(len(y)), y, demo[:, 0], demo[:, 1]])
     _, q_c, d_c = hc3_stats(X_des, z128)

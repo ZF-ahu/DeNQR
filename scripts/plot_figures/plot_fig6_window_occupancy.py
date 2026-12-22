@@ -66,15 +66,15 @@ def draw_healthy_bg(ax, XX, YY, ZZ, lvls, zmax):
 
 
 def main():
-    zh = np.load(SD_SCRATCH / 'healthy_hist163_z24_windows_sd.npz', allow_pickle=False)['z_hist_w'].astype(np.float64)
-    iw = np.load(SD_SCRATCH / 'iowa_sitedeconf_inputs.npz', allow_pickle=False)
-    sub_tbl = pd.read_csv(SD_ARCHIVE / 'pd_subtyping' / 'iowa_sitedeconf_pd_subtypes_subject_table.csv').set_index('id')
+    zh = np.load(SD_SCRATCH / 'healthy_test163_z24_windows.npz', allow_pickle=False)['z_hist_w'].astype(np.float64)
+    iw = np.load(resolve_path(_CFG['paths']['iowa_denqr_inputs_npz']), allow_pickle=False)
+    sub_tbl = pd.read_csv(SD_ARCHIVE / 'pd_subtyping' / 'iowa_denqr_pd_subtypes.csv').set_index('id')
 
     ids = pd.Index(iw['ids'].astype(str))
     y = iw['labels'].astype(int)
     z24_p = iw['z24_parts'][:, 0, :].astype(np.float64)
     zw = iw['z24_windows'].astype(np.float64)
-    grp_arr = np.array([-1 if y[i] == 0 else int(sub_tbl.loc[ids[i], 'subtype_sd_oof_consensus']) for i in range(len(ids))])
+    grp_arr = np.array([-1 if y[i] == 0 else int(sub_tbl.loc[ids[i], 'subtype_oof_consensus']) for i in range(len(ids))])
 
     # Unsupervised 2D PCA over all 24 DeNQR CBraMod normative dimensions (zero labels)
     pca = PCA(n_components=2, random_state=42).fit(z24_p)

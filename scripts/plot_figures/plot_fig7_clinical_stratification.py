@@ -133,20 +133,20 @@ def draw_raincloud_pair(
 
 def main():
     # --- Load Iowa data ---
-    iw_sub = pd.read_csv(IOWA_SUB_DIR / 'iowa_sitedeconf_pd_subtypes_subject_table.csv')
+    iw_sub = pd.read_csv(IOWA_SUB_DIR / 'iowa_denqr_pd_subtypes.csv')
     iw_clin = pd.read_csv(IOWA_SUB_DIR / 'z24_oof_subtypes_clinical_profile.csv').set_index('variable')
     iw_axes = pd.read_csv(IOWA_SUB_DIR / 'continuous_axes_summary.csv').set_index('axis')
 
-    # --- Load Tel Aviv data (Protocol B: Locked Iowa Centroids, Within-TV Resid) ---
-    tv_sub = pd.read_csv(TV_SUB_DIR / 'telaviv_sitedeconf_pd_subtypes_subject_table.csv')
-    tv_prof = pd.read_csv(TV_SUB_DIR / 'telaviv_sitedeconf_subtypes_clinical_profile.csv')
-    tv_prof_b = tv_prof[tv_prof['assignment'] == 'B_Iowa_Centroids_WithinTV_Resid'].set_index('variable')
-    tv_cont = pd.read_csv(TV_SUB_DIR / 'telaviv_sitedeconf_continuous_axes_clinical.csv')
+    # --- Load Tel Aviv data (Locked Iowa Centroids, Within-Cohort Residualization) ---
+    tv_sub = pd.read_csv(TV_SUB_DIR / 'telaviv_denqr_pd_subtypes.csv')
+    tv_prof = pd.read_csv(TV_SUB_DIR / 'telaviv_denqr_subtypes_clinical_profile.csv')
+    tv_prof_b = tv_prof[tv_prof['assignment'] == 'Locked_Iowa_Centroids'].set_index('variable')
+    tv_cont = pd.read_csv(TV_SUB_DIR / 'telaviv_denqr_continuous_axes_clinical.csv')
     tv_cont = tv_cont.set_index(['axis', 'clinical_var'])
 
     # Print exact caption stats for verification
-    iw_s0_m = iw_sub[iw_sub['subtype_sd_oof_consensus'] == 0]['MOCA'].dropna().to_numpy()
-    iw_s1_m = iw_sub[iw_sub['subtype_sd_oof_consensus'] == 1]['MOCA'].dropna().to_numpy()
+    iw_s0_m = iw_sub[iw_sub['subtype_oof_consensus'] == 0]['MOCA'].dropna().to_numpy()
+    iw_s1_m = iw_sub[iw_sub['subtype_oof_consensus'] == 1]['MOCA'].dropna().to_numpy()
     iw_d = float(iw_clin.loc['MoCA', 'adj_agesex_d'])
     iw_p = float(iw_clin.loc['MoCA', 'adj_agesex_perm_p'])
     iw_or = float(iw_clin.loc['MCI_lt_26', 'adj_agesex_d'])
@@ -161,7 +161,7 @@ def main():
     r_up = float(iw_axes.loc['Dual_Cognitive_Axis (Combined)', 'updrs_adj_r24_r'])
     p_up = float(iw_axes.loc['Dual_Cognitive_Axis (Combined)', 'updrs_adj_r24_perm_p'])
 
-    tv_g = tv_sub['subtype_B_iowa_centroids'].to_numpy(int)
+    tv_g = tv_sub['subtype_locked_iowa'].to_numpy(int)
     tv_s0_ctt = tv_sub.loc[tv_g == 0, 'ctt'].dropna().to_numpy()
     tv_s1_ctt = tv_sub.loc[tv_g == 1, 'ctt'].dropna().to_numpy()
     tv_s0_up3 = tv_sub.loc[tv_g == 0, 'updrs_part_iii'].dropna().to_numpy()
@@ -246,7 +246,7 @@ def main():
     # Panel (b): Iowa — Cognitive axis (+ UPDRS null inset)
     # =========================================================================
     axB = fig.add_subplot(gs[0, 1])
-    iw_lbl = iw_sub['subtype_sd_oof_consensus'].to_numpy()
+    iw_lbl = iw_sub['subtype_oof_consensus'].to_numpy()
     iw_x = iw_sub['dual_cognitive_axis'].to_numpy()
     iw_mo = iw_sub['MOCA'].to_numpy()
     iw_up = iw_sub['UPDRS'].to_numpy()
@@ -373,7 +373,7 @@ def main():
     ok_ctt = tv_sub['ctt'].notna() & tv_sub['Iowa_S1_margin_B'].notna()
     tv_x_ctt = tv_sub.loc[ok_ctt, 'Iowa_S1_margin_B'].to_numpy()
     tv_y_ctt = tv_sub.loc[ok_ctt, 'ctt'].to_numpy()
-    tv_g_ctt = tv_sub.loc[ok_ctt, 'subtype_B_iowa_centroids'].to_numpy(int)
+    tv_g_ctt = tv_sub.loc[ok_ctt, 'subtype_locked_iowa'].to_numpy(int)
 
     axD.axvline(0.0, color='#95A5A6', ls=':', lw=0.95, zorder=1)
     for lv, lname, col in [(0, 'S0', C_S0), (1, 'S1', C_S1)]:
@@ -415,7 +415,7 @@ def main():
     ok_up = tv_sub['updrs_part_iii'].notna() & tv_sub['Iowa_S1_margin_B'].notna()
     tv_x_up = tv_sub.loc[ok_up, 'Iowa_S1_margin_B'].to_numpy()
     tv_y_up = tv_sub.loc[ok_up, 'updrs_part_iii'].to_numpy()
-    tv_g_up = tv_sub.loc[ok_up, 'subtype_B_iowa_centroids'].to_numpy(int)
+    tv_g_up = tv_sub.loc[ok_up, 'subtype_locked_iowa'].to_numpy(int)
 
     axD_in = axD.inset_axes([0.118, 0.62, 0.375, 0.305], zorder=7)
     axD_in.set_facecolor('white')

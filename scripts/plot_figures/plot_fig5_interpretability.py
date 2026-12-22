@@ -131,7 +131,7 @@ def fmt_sci_p(p: float) -> str:
 
 
 def main():
-    iw = np.load(SD_SCRATCH / 'iowa_sitedeconf_inputs.npz', allow_pickle=False)
+    iw = np.load(resolve_path(_CFG['paths']['iowa_denqr_inputs_npz']), allow_pickle=False)
     ids = pd.Index(iw['ids'].astype(str))
     y = iw['labels'].astype(np.float64)
     age = (iw['demo'][:, 0].astype(np.float64) - 65.0) / 10.0
@@ -144,13 +144,13 @@ def main():
     w24 = iw['z24_windows'].astype(np.float64)
     w24_std = w24.std(axis=1)
 
-    feat128 = json.loads((SD_SCRATCH / 'fusion128_sitedeconf' / 'refit' / 'model.json').read_text(encoding='utf-8'))['features']
+    feat128 = json.loads((SD_SCRATCH / 'denqr_128d' / 'model.json').read_text(encoding='utf-8'))['features']
     part_df = pd.read_csv(PARTICIPANTS, sep='\t').set_index('participant_id')
     raw_pids = ids.astype(str).str.replace('^ds004584:', '', regex=True)
     moca_all = part_df.loc[raw_pids, 'MOCA'].to_numpy(dtype=np.float64)
 
     # Cached 50-fold OOF MIL attention weights
-    mil_cache = np.load(SD_SCRATCH / 'iowa_sitedeconf_mil_oof_attention.npz', allow_pickle=False)
+    mil_cache = np.load(SD_SCRATCH / 'iowa_denqr_mil_oof_attention.npz', allow_pickle=False)
     r_attn_norm = mil_cache['r_attn_norm'].astype(np.float64)
     win_norm = np.linalg.norm(w24, axis=2)  # (138, 50)
     mean_norm = win_norm.mean(axis=1)

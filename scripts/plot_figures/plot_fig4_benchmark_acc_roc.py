@@ -17,7 +17,7 @@ import pandas as pd
 from sklearn.metrics import accuracy_score, roc_auc_score, roc_curve
 
 BASE = resolve_path(_CFG['paths']['benchmarks_dir'])
-SD_OUT = BASE / 'sitedeconf_cnqr'
+DENQR_OUT = resolve_path(_CFG['paths']['results_dir'])
 OUT_DIR = resolve_path(_CFG['paths']['figures_output_dir'])
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -37,7 +37,7 @@ plt.rcParams.update({
 })
 
 MODELS = [
-    ('SiteDeconf_Equal', 'DeNQR',          'Normative'),
+    ('DeNQR_Equal',      'DeNQR',          'Normative'),
     ('sa_cfm_flow_eq3',  'SA-CFM',         'Normative'),
     ('cvae_dual',        'CVAE',           'Normative'),
     ('gamlss_dual',      'GAMLSS',         'Normative'),
@@ -51,13 +51,13 @@ MODELS = [
 
 
 def load_all_oof():
-    sd = pd.read_csv(SD_OUT / 'iowa_sitedeconf_branch_predictions.csv', float_precision='round_trip')
-    s1 = pd.read_csv(BASE / 'suite1_normative_engines' / 'suite1_outer_predictions.csv', float_precision='round_trip')
-    s2 = pd.read_csv(BASE / 'suite2_dl_and_foundation' / 'suite2_s10_outer_predictions.csv', float_precision='round_trip')
-    sa = pd.read_csv(SD_OUT / 'sa_cfm_benchmark' / 'sa_cfm_iowa_outer_predictions.csv', float_precision='round_trip')
+    sd = pd.read_csv(DENQR_OUT / 'iowa_denqr_branch_predictions.csv', float_precision='round_trip')
+    s1 = pd.read_csv(BASE / 'normative_baselines' / 'normative_outer_predictions.csv', float_precision='round_trip')
+    s2 = pd.read_csv(BASE / 'deep_and_foundation_baselines' / 'deep_fm_outer_predictions.csv', float_precision='round_trip')
+    sa = pd.read_csv(BASE / 'sa_cfm_benchmark' / 'sa_cfm_iowa_outer_predictions.csv', float_precision='round_trip')
 
     ours = sd[['seed', 'fold', 'id', 'label']].copy()
-    ours['input'] = 'SiteDeconf_Equal'
+    ours['input'] = 'DeNQR_Equal'
     ours['score'] = (sd['A'] + sd['B'] + sd['C']) / 3.0
     ours['prediction'] = (ours['score'] > 0.5).astype(int)
 
@@ -145,7 +145,7 @@ def main():
         )
 
     base_keys = [m[0] for m in MODELS[1:]]
-    ours_subj = stats['SiteDeconf_Equal']['subj_acc']
+    ours_subj = stats['DeNQR_Equal']['subj_acc']
     raw_ps = [
         paired_sign_flip_perm(ours_subj - stats[bk]['subj_acc'], n_perm=50000, seed=20261124 + i)
         for i, bk in enumerate(base_keys)
@@ -172,7 +172,7 @@ def main():
     C_DEEP = '#C2CAD2'
     C_DEEP_EDGE = '#7F8C99'
 
-    ours_acc = 100.0 * stats['SiteDeconf_Equal']['acc_mean']
+    ours_acc = 100.0 * stats['DeNQR_Equal']['acc_mean']
     axA.axvline(ours_acc, color=C_OURS, lw=1.05, ls=':', alpha=0.62, zorder=1)
 
     for yi, k in zip(y_positions, acc_order):
@@ -181,7 +181,7 @@ def main():
         sd_pct = 100.0 * st['acc_sd']
         seed_pcts = 100.0 * st['accs']
 
-        if k == 'SiteDeconf_Equal':
+        if k == 'DeNQR_Equal':
             fc, ec, dot_c, alpha_b = C_OURS, '#1B3B5A', '#0E2439', 0.92
         elif st['tier'] == 'Normative':
             fc, ec, dot_c, alpha_b = C_NORM, C_NORM_EDGE, '#355370', 0.80
@@ -195,7 +195,7 @@ def main():
         axA.scatter(seed_pcts, yi + jit, s=15, color=dot_c, edgecolors='white', linewidths=0.35, alpha=0.72, zorder=4)
 
         x_txt = max(acc_pct + sd_pct, seed_pcts.max()) + 0.85
-        if k == 'SiteDeconf_Equal':
+        if k == 'DeNQR_Equal':
             axA.text(x_txt, yi, f'{acc_pct:.2f}%', va='center', ha='left', fontsize=10.2, fontweight='bold', color=C_OURS)
         else:
             axA.text(x_txt, yi, f'{acc_pct:.2f}%', va='center', ha='left', fontsize=9.8, color='#2C3E50')
@@ -222,7 +222,7 @@ def main():
     # Panel (b): Multi-Model Mean ROC Curves (keeping AUROC +/- SD in legend)
     # =========================================================================
     roc_styles = {
-        'SiteDeconf_Equal': dict(color='#2B5B84', lw=2.55, ls='-',  alpha=1.00, zo=10),
+        'DeNQR_Equal':      dict(color='#2B5B84', lw=2.55, ls='-',  alpha=1.00, zo=10),
         'sa_cfm_flow_eq3':  dict(color='#B85D5A', lw=1.85, ls='-',  alpha=0.95, zo=8),
         'cvae_dual':        dict(color='#C09A58', lw=1.70, ls='--', alpha=0.92, zo=7),
         'gamlss_dual':      dict(color='#4E8C7F', lw=1.65, ls='-.', alpha=0.92, zo=6),
@@ -235,7 +235,7 @@ def main():
     }
 
     axB.plot([0, 1], [0, 1], color='#99A3A4', lw=1.0, ls=':', zorder=1)
-    st_o = stats['SiteDeconf_Equal']
+    st_o = stats['DeNQR_Equal']
     axB.fill_between(
         fpr_grid,
         np.clip(st_o['tpr_mean'] - st_o['tpr_sd'], 0.0, 1.0),

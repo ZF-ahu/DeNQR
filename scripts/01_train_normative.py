@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from denqr.config import load_config, resolve_path
-from denqr.normative import DeNQRModel, conformal_threshold
+from denqr.normative import DeNQRModel
 
 
 def main() -> None:
@@ -55,9 +55,9 @@ def main() -> None:
         ).fit(meta.loc[fit_mask], y_mat[fit_mask], meta.loc[cal_mask], y_mat[cal_mask], deconfound_sites=True)
 
         model.save(out_dir / name)
-        if model.calibration_radii is not None:
-            r95 = conformal_threshold(model.calibration_radii, alpha=0.05)
-            print(f"  Saved {name} -> {out_dir / name} | Conformal 95% radius = {r95:.3f}")
+        z_cal = model.score_z(meta.loc[cal_mask], y_mat[cal_mask], draws=int(h_cfg.get("draws", 4096)))
+        cov95 = 100.0 * float(np.mean(np.abs(z_cal) <= 1.96))
+        print(f"  Saved {name} -> {out_dir / name} | Calibration 95% coverage = {cov95:.1f}%")
 
 
 if __name__ == "__main__":

@@ -76,9 +76,9 @@ All EEG datasets analyzed in this study are publicly available, de-identified hu
 2. **Independent Clinical PD Cohorts**:
    - **Primary Iowa Cohort**: OpenNeuro `ds004584` (N = 138: 93 PD, 45 HC)
    - **External Tel Aviv Cohort**: OpenNeuro `ds007526` (N = 128: 100 PD, 28 HC)
-3. **Pretrained EEG Foundation Models** (for extracting 24D latent representations or running foundation-model baselines):
-   - **CBraMod**: [https://github.com/wjq-learning/CBraMod](https://github.com/wjq-learning/CBraMod)
-   - **LaBraM**: [https://huggingface.co/braindecode/labram-pretrained](https://huggingface.co/braindecode/labram-pretrained)
+3. **Pretrained EEG Foundation Models**:
+   - **CBraMod** (*used in DeNQR's 24D latent branch and as the Table II / Fig. 4 CBraMod baseline*): [https://github.com/wjq-learning/CBraMod](https://github.com/wjq-learning/CBraMod)
+   - **LaBraM** (*optional; used only as a Table II / Fig. 4 foundation-model comparison baseline, not part of DeNQR*): [https://huggingface.co/braindecode/labram-pretrained](https://huggingface.co/braindecode/labram-pretrained)
 
 After downloading the datasets locally, extract features via `scripts/00_extract_features.py`, update paths in [`configs/default_paths.yaml`](configs/default_paths.yaml) (or export `DENQR_CONFIG=/path/to/your_config.yaml`), and check readiness:
 

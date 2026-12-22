@@ -166,18 +166,18 @@ def draw_complementarity_panel(ax, p_ab, p_c, p_eq, grp_arr, title_str, show_yla
 
 def main():
     # --- Load Iowa & Tel Aviv arrays ---
-    iw = np.load(SD_DIR / 'iowa_sitedeconf_inputs.npz', allow_pickle=False)
-    tv = np.load(SD_DIR / 'telaviv_sitedeconf_inputs.npz', allow_pickle=False)
-    feat128 = json.loads((SD_DIR / 'fusion128_sitedeconf' / 'refit' / 'model.json').read_text(encoding='utf-8'))['features']
+    iw = np.load(resolve_path(_CFG['paths']['iowa_denqr_inputs_npz']), allow_pickle=False)
+    tv = np.load(resolve_path(_CFG['paths']['telaviv_denqr_inputs_npz']), allow_pickle=False)
+    feat128 = json.loads((SD_DIR / 'denqr_128d' / 'model.json').read_text(encoding='utf-8'))['features']
 
-    iw_sub = pd.read_csv(SUB_DIR / 'iowa_sitedeconf_pd_subtypes_subject_table.csv').set_index('id')
-    iw_pred = pd.read_csv(SD_OUT / 'iowa_sitedeconf_branch_predictions.csv')
+    iw_sub = pd.read_csv(SUB_DIR / 'iowa_denqr_pd_subtypes.csv').set_index('id')
+    iw_pred = pd.read_csv(SD_OUT / 'iowa_denqr_branch_predictions.csv')
     iw_pred['Equal'] = (iw_pred['A'] + iw_pred['B'] + iw_pred['C']) / 3.0
     iw_pred_subj = iw_pred.groupby('id').mean(numeric_only=True)
 
-    tv_sub = pd.read_csv(TV_SUB_DIR / 'telaviv_sitedeconf_pd_subtypes_subject_table.csv').set_index('id')
+    tv_sub = pd.read_csv(TV_SUB_DIR / 'telaviv_denqr_pd_subtypes.csv').set_index('id')
     tv_oof_raw = pd.read_csv(
-        SD_OUT / 'telaviv_local_matched_raw_vs_deviation' / '20261126_221157_final_paired' / 'oof_predictions.csv'
+        resolve_path(_CFG['paths']['external_output_dir']) / 'telaviv_local_cv_oof_predictions.csv'
     )
     tv_pred = tv_oof_raw.groupby('id').mean(numeric_only=True)
 
@@ -192,8 +192,8 @@ def main():
     z24_tv = tv['z24_parts'][:, 0, :].astype(np.float64)
     demo_tv = tv['demo'].astype(np.float64)
 
-    grp_iw = np.array([-1 if y_iw[i] == 0 else int(iw_sub.loc[ids_iw[i], 'subtype_sd_oof_consensus']) for i in range(len(ids_iw))])
-    grp_tv = np.array([-1 if tv_pred.loc[i, 'label'] == 0 else int(tv_sub.loc[i, 'subtype_B_iowa_centroids']) for i in tv_pred.index])
+    grp_iw = np.array([-1 if y_iw[i] == 0 else int(iw_sub.loc[ids_iw[i], 'subtype_oof_consensus']) for i in range(len(ids_iw))])
+    grp_tv = np.array([-1 if tv_pred.loc[i, 'label'] == 0 else int(tv_sub.loc[i, 'subtype_locked_iowa']) for i in tv_pred.index])
 
     montage = mne.channels.make_standard_montage('standard_1020')
     info = mne.create_info(CH_ORDER, sfreq=200.0, ch_types='eeg')
@@ -370,9 +370,9 @@ def main():
     # Panel (d): Tel Aviv — Branch complementarity (10-seed x 5-fold local CV OOF)
     # =========================================================================
     axD = fig.add_subplot(gs[1, 1])
-    tv_p_ab = 0.5 * (tv_pred['A_SiteAdjustedCNQR'].to_numpy() + tv_pred['B_SiteAdjustedCNQR'].to_numpy())
-    tv_p_c = tv_pred['C_SiteAdjustedCNQR'].to_numpy()
-    tv_p_eq = tv_pred['Equal_SiteAdjustedCNQR'].to_numpy()
+    tv_p_ab = 0.5 * (tv_pred['A_DeNQR'].to_numpy() + tv_pred['B_DeNQR'].to_numpy())
+    tv_p_c = tv_pred['C_DeNQR'].to_numpy()
+    tv_p_eq = tv_pred['Equal_DeNQR'].to_numpy()
     _, tv_res = draw_complementarity_panel(
         axD, tv_p_ab, tv_p_c, tv_p_eq, grp_tv,
         title_str='Tel Aviv: branch complementarity',

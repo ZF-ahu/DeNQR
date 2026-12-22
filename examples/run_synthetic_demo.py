@@ -37,7 +37,7 @@ from denqr.classifier import (
     train_window_mil,
 )
 from denqr.features import CHANNELS_17, extract_neurophys128
-from denqr.normative import DeNQRModel, FrozenQuantileMap, conformal_threshold
+from denqr.normative import DeNQRModel, FrozenQuantileMap
 from denqr.stats import benjamini_hochberg, freedman_lane_ancova, hedges_g, sign_flip_permutation_p
 from denqr.subtyping import assign_locked_centroids, run_oof_consensus_subtyping
 import torch
@@ -75,13 +75,12 @@ def main() -> None:
         meta_fit, y_fit, meta_cal, y_cal, deconfound_sites=True
     )
     z_cal = denqr.score_z(meta_cal, y_cal, draws=256)
-    cov95 = float(np.mean(np.abs(z_cal) <= 1.96))
-    r95 = conformal_threshold(denqr.calibration_radii, alpha=0.05)
+    cov95 = 100.0 * float(np.mean(np.abs(z_cal) <= 1.96))
 
     # Verify algebraic FrozenQuantileMap matches PyTorch autograd
     cond_check = denqr._encode_age_sex(meta_cal.iloc[:3], denqr.transform["age_mean"], denqr.transform["age_scale"])
     max_err = FrozenQuantileMap(denqr.model, denqr.transform["reverse"], cond_check).validate()
-    print(f"      Calibrated 95% coverage={cov95:.3f} | Conformal R95={r95:.2f} | FrozenMap err={max_err:.2e}")
+    print(f"      Calibrated 95% coverage={cov95:.1f}% | FrozenMap err={max_err:.2e}")
 
     print("[3/5] Running 3-branch multiscale classifier (Branch A LR + Branch B LDA + Branch C MIL)...")
     n_hc, n_s0, n_s1 = 40, 35, 35

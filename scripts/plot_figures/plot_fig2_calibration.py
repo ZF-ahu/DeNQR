@@ -69,7 +69,7 @@ def main():
     hist_df = pd.read_csv(SD_OUT / 'healthy_historical_comparison.csv')
 
     manifest = pd.read_csv(NORM_DIR / 'selected_manifest.csv')
-    spec128 = json.loads((SD_DIR / 'fusion128_sitedeconf' / 'refit' / 'model.json').read_text(encoding='utf-8'))
+    spec128 = json.loads((SD_DIR / 'denqr_128d' / 'model.json').read_text(encoding='utf-8'))
     feat128 = spec128['features']
     h128_df = pd.read_csv(NORM_DIR / 'healthy_inputs_fusion128.csv')
     raw_h128 = h128_df[feat128].to_numpy(dtype=np.float64)
@@ -78,7 +78,7 @@ def main():
     m128, s128 = raw_h128[fit_mask].mean(axis=0), raw_h128[fit_mask].std(axis=0)
 
     X_hist = ((raw_h128 - m128) / s128)[hist_mask]
-    Z_hist = np.load(SD_DIR / 'fusion128_sitedeconf' / 'refit' / 'historical_deviations.npz', allow_pickle=False)['z'].astype(np.float64)
+    Z_hist = np.load(SD_DIR / 'denqr_128d' / 'heldout_deviations.npz', allow_pickle=False)['z'].astype(np.float64)
     age_hist = manifest.loc[hist_mask, 'age'].to_numpy(dtype=np.float64)
     sex_hist = (manifest.loc[hist_mask, 'sex'] == 'M').to_numpy(dtype=np.float64)
 
@@ -114,8 +114,8 @@ def main():
     ]:
         sub = hist_df[hist_df['dim'] == dim_lbl]
         for idx, sname in enumerate(sites):
-            v_orig = float(sub[(sub['site'] == sname) & (sub['model'] == 'Original_Pooled')]['mean_abs_feature_bias'].iloc[0])
-            v_sd = float(sub[(sub['site'] == sname) & (sub['model'] == 'SiteDeconf')]['mean_abs_feature_bias'].iloc[0])
+            v_orig = float(sub[(sub['site'] == sname) & (sub['model'] == 'Pooled')]['mean_abs_feature_bias'].iloc[0])
+            v_sd = float(sub[(sub['site'] == sname) & (sub['model'] == 'DeNQR')]['mean_abs_feature_bias'].iloc[0])
             yp = idx + offset
             axA.plot(
                 [v_orig, v_sd], [yp, yp],
@@ -225,11 +225,11 @@ def main():
         ('Dortmund', 'Dortmund'),
     ]
     cov_128 = [
-        100.0 * float(hist_df[(hist_df['dim'] == '128D') & (hist_df['model'] == 'SiteDeconf') & (hist_df['site'] == sk)]['coverage95'].iloc[0])
+        100.0 * float(hist_df[(hist_df['dim'] == '128D') & (hist_df['model'] == 'DeNQR') & (hist_df['site'] == sk)]['coverage95'].iloc[0])
         for sk, _ in groups_c
     ]
     cov_24 = [
-        100.0 * float(hist_df[(hist_df['dim'] == '24D') & (hist_df['model'] == 'SiteDeconf') & (hist_df['site'] == sk)]['coverage95'].iloc[0])
+        100.0 * float(hist_df[(hist_df['dim'] == '24D') & (hist_df['model'] == 'DeNQR') & (hist_df['site'] == sk)]['coverage95'].iloc[0])
         for sk, _ in groups_c
     ]
 
