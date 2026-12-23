@@ -1,10 +1,11 @@
-"""Generate Fig. 5: Interpretability of 24D foundation-model deviations and window-level MIL dynamics on Iowa (N = 138).
+"""Generate Fig. 5: Interpretability of 24D foundation model deviations and window-level MIL dynamics on Iowa (N = 138).
 
 Outputs:
   fig5_interpretability.{png,pdf}
 """
+from __future__ import annotations
+
 import json
-from pathlib import Path
 
 from denqr.config import load_config, resolve_path
 
@@ -17,45 +18,57 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Circle
 import numpy as np
 import pandas as pd
-from scipy.stats import gaussian_kde, mannwhitneyu, pearsonr, t as student_t, wilcoxon
+from scipy.stats import gaussian_kde, mannwhitneyu, pearsonr, t as student_t
 
-SD_SCRATCH = resolve_path(_CFG['paths']['denqr_artifacts_dir'])
-SD_ARCHIVE = resolve_path(_CFG['paths']['results_dir'])
+SD_DIR = resolve_path(_CFG['paths']['denqr_artifacts_dir'])
 PARTICIPANTS = resolve_path(_CFG['paths']['iowa_participants_tsv'])
-
 OUT_DIR = resolve_path(_CFG['paths']['figures_output_dir'])
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 BANDS = ['delta', 'theta', 'alpha', 'beta']
-
-# Print-scaled typography: at 18.2 cm (7.16 in) from 11.4 in canvas (scale = 0.628),
-# 12 pt -> 7.5 pt, 13 pt -> 8.2 pt, 14 pt -> 8.8 pt.
-plt.rcParams.update({
-    'font.family': 'sans-serif',
-    'font.sans-serif': ['Arial', 'DejaVu Sans'],
-    'font.size': 11.5,
-    'axes.edgecolor': '#2C3E50',
-    'axes.linewidth': 0.95,
-    'xtick.major.width': 0.9,
-    'ytick.major.width': 0.9,
-    'xtick.color': '#222222',
-    'ytick.color': '#222222',
-    'text.color': '#1C2833',
-    'pdf.fonttype': 42,
-    'ps.fonttype': 42,
-})
-
-# Unified Morandi SCI palette matching Fig. 3
-C_HC = '#2B5B84'      # Steel navy (HC / negative effect)
-C_PD = '#B85D5A'      # Muted terracotta (PD / positive effect)
-C_GOLD = '#C6923A'    # Warm ochre gold (DeNQR-only newly unlocked FDR PCs)
+C_PRI = '#2B5B84'
+C_S1 = '#B85D5A'
+C_GOLD = '#C6923A'
 C_GOLD_EDGE = '#7A5418'
-C_RAW = '#7F8C9A'     # Neutral slate gray (Raw baseline)
 C_DARK = '#1C2833'
 
 
+def set_ieee_rc():
+    plt.rcParams.update({
+        'font.family': 'sans-serif',
+        'font.sans-serif': ['Arial', 'DejaVu Sans'],
+        'font.size': 11.5,
+        'axes.labelsize': 12.0,
+        'axes.titlesize': 12.6,
+        'xtick.labelsize': 11.2,
+        'ytick.labelsize': 11.2,
+        'legend.fontsize': 10.8,
+        'axes.edgecolor': '#2C3E50',
+        'axes.linewidth': 1.0,
+        'xtick.major.width': 0.95,
+        'ytick.major.width': 0.95,
+        'xtick.major.size': 4.0,
+        'ytick.major.size': 4.0,
+        'xtick.color': '#222222',
+        'ytick.color': '#222222',
+        'axes.labelcolor': '#1C2833',
+        'text.color': '#1C2833',
+        'pdf.fonttype': 42,
+        'ps.fonttype': 42,
+        'mathtext.default': 'regular',
+    })
+
+
+def bh_fdr(p):
+    p = np.asarray(p, dtype=np.float64)
+    o = np.argsort(p)
+    q = np.clip(np.minimum.accumulate((p[o] * len(p) / np.arange(1, len(p) + 1))[::-1])[::-1], 0.0, 1.0)
+    out = np.empty_like(q)
+    out[o] = q
+    return out
+
+
 def hc3_effect_ci(X: np.ndarray, Y: np.ndarray):
-    """OLS with HC3 robust SEs -> adjusted Cohen's d, 95% CI half-width, p, BH-FDR q."""
     n, p = X.shape
     inv = np.linalg.inv(X.T @ X)
     proj = inv @ X.T
@@ -71,20 +84,21 @@ def hc3_effect_ci(X: np.ndarray, Y: np.ndarray):
     se_d = se_beta / res_sd
     t_crit = float(student_t.ppf(0.975, df=n - p))
     ci_half = t_crit * se_d
-    order = np.argsort(pval)
-    q = np.empty_like(pval)
-    q[order] = np.clip(
-        np.minimum.accumulate((pval[order] * len(pval) / np.arange(1, len(pval) + 1))[::-1])[::-1],
-        0.0, 1.0,
-    )
+    q = bh_fdr(pval)
     return d_adj, ci_half, pval, q
 
 
-def draw_raincloud(ax, groups, colors, labels, rng, half_width=0.34):
-    """Clean half-violin (left) + slim boxplot (center) + jittered dots (right), matching Fig. 3(d)."""
+def fmt_p_sci(p: float) -> str:
+    if p < 1e-3:
+        exp = int(np.floor(np.log10(p)))
+        mant = p / (10.0 ** exp)
+        return rf'$P = {mant:.1f}\times 10^{{{exp}}}$'
+    return rf'$P = {p:.3f}$'
+
+
+def draw_raincloud_c(ax, groups, colors, labels, rng, half_width=0.32):
     for idx, (vals, col) in enumerate(zip(groups, colors)):
         vals = np.asarray(vals, dtype=np.float64)
-        # Left half-violin KDE
         kde = gaussian_kde(vals, bw_method='scott')
         lo, hi = np.percentile(vals, [1, 99])
         span = max(hi - lo, 1e-6)
@@ -93,7 +107,6 @@ def draw_raincloud(ax, groups, colors, labels, rng, half_width=0.34):
         dens = dens / dens.max() * half_width
         ax.fill_betweenx(grid, idx - 0.05 - dens, idx - 0.05, facecolor=col, alpha=0.30, edgecolor=col, lw=1.0, zorder=2)
 
-        # Center slim boxplot
         q1, med, q3 = np.percentile(vals, [25, 50, 75])
         iqr = q3 - q1
         w_lo = vals[vals >= q1 - 1.5 * iqr].min()
@@ -107,30 +120,19 @@ def draw_raincloud(ax, groups, colors, labels, rng, half_width=0.34):
         ))
         ax.plot([bx_x - bx_w / 2, bx_x + bx_w / 2], [med, med], color='white', lw=1.8, zorder=5)
 
-        # Right jittered individual points
-        jit = rng.uniform(0.15, 0.30, size=len(vals))
-        ax.scatter(
-            idx + jit, vals, s=16, facecolor=col, edgecolor='white',
-            linewidth=0.35, alpha=0.68, zorder=3,
-        )
+        jit = rng.uniform(0.14, 0.25, size=len(vals))
+        ax.scatter(idx + jit, vals, s=15, facecolor=col, edgecolor='white', linewidth=0.32, alpha=0.68, zorder=3)
 
     ax.set_xticks(range(len(labels)))
-    ax.set_xticklabels(labels, fontsize=11.5)
-    ax.set_xlim(-0.52, len(labels) - 0.52)
+    ax.set_xticklabels(labels, fontsize=11.4, fontweight='bold')
+    ax.set_xlim(-0.50, len(labels) - 0.58)
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
     ax.grid(axis='y', ls='--', lw=0.5, alpha=0.28)
 
 
-def fmt_sci_p(p: float) -> str:
-    if p < 1e-3:
-        exp = int(np.floor(np.log10(p)))
-        mant = p / (10.0 ** exp)
-        return rf'$P = {mant:.1f} \times 10^{{{exp}}}$'
-    return rf'$P = {p:.3f}$'
-
-
 def main():
+    set_ieee_rc()
     iw = np.load(resolve_path(_CFG['paths']['iowa_denqr_inputs_npz']), allow_pickle=False)
     ids = pd.Index(iw['ids'].astype(str))
     y = iw['labels'].astype(np.float64)
@@ -144,26 +146,21 @@ def main():
     w24 = iw['z24_windows'].astype(np.float64)
     w24_std = w24.std(axis=1)
 
-    feat128 = json.loads((SD_SCRATCH / 'denqr_128d' / 'model.json').read_text(encoding='utf-8'))['features']
+    feat128 = json.loads((SD_DIR / 'denqr_128d' / 'model.json').read_text(encoding='utf-8'))['features']
     part_df = pd.read_csv(PARTICIPANTS, sep='\t').set_index('participant_id')
     raw_pids = ids.astype(str).str.replace('^ds004584:', '', regex=True)
     moca_all = part_df.loc[raw_pids, 'MOCA'].to_numpy(dtype=np.float64)
 
-    # Cached 50-fold OOF MIL attention weights
-    mil_cache = np.load(SD_SCRATCH / 'iowa_denqr_mil_oof_attention.npz', allow_pickle=False)
+    mil_cache = np.load(SD_DIR / 'iowa_denqr_mil_oof_attention.npz', allow_pickle=False)
     r_attn_norm = mil_cache['r_attn_norm'].astype(np.float64)
-    win_norm = np.linalg.norm(w24, axis=2)  # (138, 50)
-    mean_norm = win_norm.mean(axis=1)
+    mean_norm = np.linalg.norm(w24, axis=2).mean(axis=1)
 
-    # --- Panel (a) stats: HC3 adjusted d & 95% CI for Raw24 vs DeNQR 24D ---
     dr24, cir24, _, qr24 = hc3_effect_ci(X_des, raw24)
     dz24, ciz24, _, qz24 = hc3_effect_ci(X_des, sd24)
     sig_idx = np.flatnonzero(qz24 < 0.05)
-    # Sort from most negative to most positive DeNQR effect size
     sig_idx = sig_idx[np.argsort(dz24[sig_idx])]
     sd_only_mask = (qr24[sig_idx] >= 0.05) & (qz24[sig_idx] < 0.05)
 
-    # --- Panel (b) stats: Latent-Physiology-MoCA correlation matrix ---
     dom_vecs = []
     for bnd in BANDS:
         pidx = [k for k, f in enumerate(feat128) if f.startswith('log10_uV2_') and f.endswith(f'_{bnd}')]
@@ -189,51 +186,28 @@ def main():
         for cj in range(8):
             corr_mat[ri, cj], p_mat[ri, cj] = pearsonr(vec, dom_mat[:, cj])
         corr_mat[ri, 8], p_mat[ri, 8] = pearsonr(vec[pd_m], moca_all[pd_m])
-    # BH-FDR across all 63 correlation tests in Panel (b)
-    pf = p_mat.ravel()
-    ord_p = np.argsort(pf)
-    qf = np.empty_like(pf)
-    qf[ord_p] = np.clip(
-        np.minimum.accumulate((pf[ord_p] * len(pf) / np.arange(1, len(pf) + 1))[::-1])[::-1],
-        0.0, 1.0,
-    )
-    q_mat = qf.reshape(corr_mat.shape)
+    q_mat = bh_fdr(p_mat.ravel()).reshape(corr_mat.shape)
 
-    # --- Build 3-panel IEEE TNSRE figure with explicit non-overlapping horizontal margins ---
-    fig = plt.figure(figsize=(14.8, 4.35), dpi=300)
-    # Explicit subplot rectangles (left, bottom, width, height) guarantee zero label collision
-    # and identical vertical alignment of (a), (b), (c) and titles.
-    axA = fig.add_axes([0.055, 0.145, 0.215, 0.72])
-    axB = fig.add_axes([0.335, 0.145, 0.285, 0.645])
-    caxB = fig.add_axes([0.628, 0.195, 0.012, 0.545])
-    axC1 = fig.add_axes([0.725, 0.145, 0.112, 0.72])
-    axC2 = fig.add_axes([0.882, 0.145, 0.112, 0.72])
+    fig = plt.figure(figsize=(10.8, 3.65), dpi=300, facecolor='white')
+    axA = fig.add_axes([0.062, 0.175, 0.190, 0.685])
+    axB = fig.add_axes([0.326, 0.175, 0.252, 0.605])
+    caxB = fig.add_axes([0.585, 0.220, 0.012, 0.515])
+    axC1 = fig.add_axes([0.730, 0.175, 0.098, 0.685])
+    axC2 = fig.add_axes([0.896, 0.175, 0.098, 0.685])
 
-    # =========================================================================
-    # Panel (a): Paired Diverging Forest Plot (Raw vs DeNQR, 8 FDR PCs)
-    # =========================================================================
+    # Panel (a)
     y_pos = np.arange(len(sig_idx), dtype=np.float64)
     off = 0.17
-
     axA.axvline(0, color='#7F8C8D', ls='--', lw=0.95, zorder=1)
     for k, idx_pc in enumerate(sig_idx):
-        axA.axhline(k, color='#ECF0F1', lw=0.8, zorder=0)
+        axA.axhline(k, color='#ECF0F1', lw=0.80, zorder=0)
         is_new = bool(sd_only_mask[k])
-        col_z = C_GOLD if is_new else C_HC
+        col_z = C_GOLD if is_new else C_PRI
         edge_z = C_GOLD_EDGE if is_new else 'white'
-
-        # Raw row (slightly below)
-        axA.errorbar(
-            dr24[idx_pc], k - off, xerr=cir24[idx_pc],
-            fmt='o', ms=5.6, mfc='white', mec=C_RAW, mew=1.25,
-            ecolor='#B0BAC5', elinewidth=1.25, capsize=0, zorder=3,
-        )
-        # DeNQR row (slightly above, crisp CI + uniform circle marker)
-        axA.errorbar(
-            dz24[idx_pc], k + off, xerr=ciz24[idx_pc],
-            fmt='o', ms=7.2, mfc=col_z, mec=edge_z, mew=0.95,
-            ecolor=col_z, elinewidth=1.75, capsize=0, zorder=4,
-        )
+        axA.errorbar(dr24[idx_pc], k - off, xerr=cir24[idx_pc], fmt='o', ms=5.4, mfc='white', mec='#7F8C9A', mew=1.2,
+                     ecolor='#B0BAC5', elinewidth=1.2, capsize=0, zorder=3)
+        axA.errorbar(dz24[idx_pc], k + off, xerr=ciz24[idx_pc], fmt='o', ms=6.8, mfc=col_z, mec=edge_z, mew=0.9,
+                     ecolor=col_z, elinewidth=1.7, capsize=0, zorder=4)
 
     axA.set_yticks(y_pos)
     axA.set_yticklabels([f'PC{i + 1}' for i in sig_idx], fontsize=11.0, fontweight='bold')
@@ -242,38 +216,32 @@ def main():
             tick_lbl.set_color('#8C6018')
     axA.set_xlim(-1.18, 1.18)
     axA.set_xticks([-1.0, -0.5, 0.0, 0.5, 1.0])
-    axA.set_ylim(-0.65, len(sig_idx) - 0.30)
-    axA.set_xlabel(r'Adjusted effect size $d_{\mathrm{adj}}$ (PD $-$ HC)', fontsize=11.0)
-    axA.set_title('Latent effect sizes', fontsize=12.5, fontweight='bold', pad=14)
+    axA.tick_params(axis='x', labelsize=10.6)
+    axA.set_ylim(-0.65, len(sig_idx) - 0.25)
+    axA.set_xlabel(r'Effect size $d_{\mathrm{adj}}$ (PD $-$ HC)', fontsize=11.6, labelpad=4)
+    axA.set_title('Latent effect sizes', fontsize=12.6, fontweight='bold', pad=11)
     axA.spines['top'].set_visible(False)
     axA.spines['right'].set_visible(False)
 
     leg_a = [
-        Line2D([0], [0], marker='o', color='#B0BAC5', lw=1.25, mfc='white', mec=C_RAW, mew=1.2, ms=5.8, label='Raw'),
-        Line2D([0], [0], marker='o', color=C_HC, lw=1.6, mfc=C_HC, mec='white', ms=6.8, label='DeNQR (FDR)'),
-        Line2D([0], [0], marker='o', color=C_GOLD, lw=1.6, mfc=C_GOLD, mec=C_GOLD_EDGE, ms=6.8, label='DeNQR only'),
+        Line2D([0], [0], marker='o', color='#B0BAC5', lw=1.2, mfc='white', mec='#7F8C9A', mew=1.2, ms=5.3, label='Raw'),
+        Line2D([0], [0], marker='o', color=C_PRI, lw=1.6, mfc=C_PRI, mec='white', ms=6.2, label='DeNQR (FDR)'),
+        Line2D([0], [0], marker='o', color=C_GOLD, lw=1.6, mfc=C_GOLD, mec=C_GOLD_EDGE, ms=6.2, label='DeNQR only'),
     ]
-    axA.legend(
-        handles=leg_a, loc='upper left', frameon=False, fontsize=9.8,
-        handletextpad=0.35, labelspacing=0.28, borderaxespad=0.15,
-    )
+    axA.legend(handles=leg_a, loc='upper left', frameon=False, fontsize=9.6,
+               handletextpad=0.28, labelspacing=0.26, borderaxespad=0.12, handlelength=1.15)
 
-    # =========================================================================
-    # Panel (b): Balloon (Circle-Size-Encoded) Correlation Matrix
-    # =========================================================================
+    # Panel (b): Balloon matrix
     cmap = plt.get_cmap('RdBu_r')
     norm = plt.Normalize(vmin=-0.85, vmax=0.85)
-
     n_rows, n_cols = corr_mat.shape
     axB.set_xlim(-0.58, n_cols - 0.42)
     axB.set_ylim(n_rows - 0.46, -0.54)
     axB.set_aspect('equal', adjustable='box')
-
     for r in range(n_rows):
         axB.axhline(r, color='#F0F3F5', lw=0.7, zorder=0)
     for c in range(n_cols):
         axB.axvline(c, color='#F0F3F5', lw=0.7, zorder=0)
-
     axB.axvline(3.5, color='#5D6D7E', lw=1.0, zorder=1)
     axB.axvline(7.5, color='#2C3E50', lw=1.15, ls='--', zorder=1)
     axB.axhline(5.5, color='#2C3E50', lw=1.0, ls='--', zorder=1)
@@ -282,82 +250,78 @@ def main():
         for ci in range(n_cols):
             rv, qv = corr_mat[ri, ci], q_mat[ri, ci]
             is_sig = qv < 0.05
-            rad = 0.11 + 0.365 * ((min(abs(rv), 0.85) / 0.85) ** 0.40)
+            if is_sig:
+                rad = 0.35 + 0.13 * (min(abs(rv), 0.85) / 0.85)
+            else:
+                rad = 0.12 + 0.22 * (min(abs(rv), 0.85) / 0.85)
             rad = min(rad, 0.47)
             fc = cmap(norm(rv))
             ec = C_DARK if is_sig else '#CFD6DC'
             lw = 1.15 if is_sig else 0.55
-            circ = Circle((ci, ri), radius=rad, facecolor=fc, edgecolor=ec, linewidth=lw, zorder=3)
-            axB.add_patch(circ)
+            axB.add_patch(Circle((ci, ri), radius=rad, facecolor=fc, edgecolor=ec, linewidth=lw, zorder=3))
             if is_sig:
                 tc = 'white' if abs(rv) >= 0.44 else C_DARK
                 sign = '+' if rv > 0 else '-'
                 txt = f'{sign}.{int(round(abs(rv) * 100)):02d}'
-                fs_txt = 8.4 if abs(rv) >= 0.35 else (7.8 if abs(rv) >= 0.24 else 7.4)
-                axB.text(ci, ri, txt, ha='center', va='center', fontsize=fs_txt, fontweight='bold', color=tc, zorder=4)
+                axB.text(ci, ri, txt, ha='center', va='center', fontsize=8.8 if abs(rv) < 0.40 else 9.4,
+                         fontweight='bold', color=tc, zorder=4)
 
     x_labels = [r'$\delta$', r'$\theta$', r'$\alpha$', r'$\beta$',
                 r'$\delta$', r'$\theta$', r'$\alpha$', r'$\beta$', 'MoCA']
     axB.set_xticks(np.arange(n_cols))
-    axB.set_xticklabels(x_labels, fontsize=10.8)
+    axB.set_xticklabels(x_labels, fontsize=11.0)
     axB.set_yticks(np.arange(n_rows))
-    axB.set_yticklabels([x[0] for x in latent_specs], fontsize=10.8)
+    axB.set_yticklabels([x[0] for x in latent_specs], fontsize=11.0)
+    axB.tick_params(length=3.0, pad=3.0)
 
     for x0, x1, grp_lbl in [(0, 3, 'Power'), (4, 7, 'wPLI')]:
         axB.plot([x0 - 0.35, x1 + 0.35], [-0.66, -0.66], color='#5D6D7E', lw=1.0, clip_on=False)
-        axB.text((x0 + x1) / 2.0, -0.78, grp_lbl, ha='center', va='bottom', fontsize=10.5, fontweight='bold', color='#34495E')
-    axB.text(8.0, -0.78, 'Cog.', ha='center', va='bottom', fontsize=10.5, fontweight='bold', color='#34495E')
-
+        axB.text((x0 + x1) / 2.0, -0.78, grp_lbl, ha='center', va='bottom', fontsize=11.0, fontweight='bold', color='#34495E')
+    axB.text(8.0, -0.78, 'Cog.', ha='center', va='bottom', fontsize=11.0, fontweight='bold', color='#34495E')
     axB.spines['top'].set_visible(False)
     axB.spines['right'].set_visible(False)
-    # Place Panel (b) title aligned cleanly with (a) and (c) titles above Power / wPLI / Cog.
-    fig.text(0.478, 0.902, 'Latent–physiology bridge', ha='center', va='bottom', fontsize=12.5, fontweight='bold')
+    fig.text(0.452, 0.892, 'Latent\u2013physiology correlations', ha='center', va='bottom', fontsize=12.6, fontweight='bold')
 
     sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
     sm.set_array([])
-    cb = fig.colorbar(sm, cax=caxB)
-    cb.set_label('Pearson $r$', fontsize=10.8, labelpad=6)
-    cb.ax.tick_params(labelsize=9.8)
+    cb = fig.colorbar(sm, cax=caxB, ticks=[-0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75])
+    cb.set_label('Pearson $r$', fontsize=11.0, labelpad=3)
+    cb.ax.tick_params(labelsize=10.4)
 
-    # =========================================================================
-    # Panel (c): Dual Full-Cohort (HC vs PD) Raincloud Plots (Option C1)
-    # =========================================================================
+    # Panel (c)
     rng = np.random.default_rng(20261127)
     hc_norm, pd_norm = mean_norm[y == 0], mean_norm[y == 1]
     p_norm = float(mannwhitneyu(pd_norm, hc_norm).pvalue)
-    draw_raincloud(axC1, [hc_norm, pd_norm], [C_HC, C_PD], ['HC', 'PD'], rng)
+    draw_raincloud_c(axC1, [hc_norm, pd_norm], [C_PRI, C_S1], ['HC', 'PD'], rng)
     y_top1 = float(mean_norm.max()) + 0.62
-    axC1.plot([0, 0, 1, 1], [y_top1 - 0.16, y_top1, y_top1, y_top1 - 0.16], color=C_DARK, lw=1.0)
-    axC1.text(0.5, y_top1 + 0.09, fmt_sci_p(p_norm), ha='center', va='bottom', fontsize=10.0, fontweight='bold', color=C_DARK)
-    axC1.set_ylim(float(mean_norm.min()) - 0.45, y_top1 + 0.75)
-    axC1.set_ylabel(r'Mean 2s $\|z_t\|_2$', fontsize=11.0)
-    axC1.set_title('Dynamic deviation', fontsize=12.0, fontweight='bold', pad=14)
+    axC1.plot([0, 0, 1, 1], [y_top1 - 0.16, y_top1, y_top1, y_top1 - 0.16], color=C_DARK, lw=1.05)
+    axC1.text(0.5, y_top1 + 0.10, fmt_p_sci(p_norm), ha='center', va='bottom', fontsize=10.4, fontweight='bold', color=C_DARK)
+    axC1.set_ylim(float(mean_norm.min()) - 0.45, y_top1 + 0.85)
+    axC1.tick_params(axis='y', labelsize=10.8)
+    axC1.set_ylabel(r'Mean 2 s $\|z_t\|_2$', fontsize=11.4, labelpad=3)
+    axC1.set_title('Dynamic deviation', fontsize=12.0, fontweight='bold', pad=11)
 
     hc_r, pd_r = r_attn_norm[y == 0], r_attn_norm[y == 1]
     p_r = float(mannwhitneyu(pd_r, hc_r).pvalue)
-    p_pd0 = float(wilcoxon(pd_r).pvalue)
     axC2.axhline(0, color='#7F8C8D', ls=':', lw=0.95, zorder=1)
-    draw_raincloud(axC2, [hc_r, pd_r], [C_HC, C_PD], ['HC', 'PD'], rng)
+    draw_raincloud_c(axC2, [hc_r, pd_r], [C_PRI, C_S1], ['HC', 'PD'], rng)
     y_top2 = 0.80
-    axC2.plot([0, 0, 1, 1], [y_top2 - 0.03, y_top2, y_top2, y_top2 - 0.03], color=C_DARK, lw=1.0)
-    axC2.text(0.5, y_top2 + 0.025, fmt_sci_p(p_r), ha='center', va='bottom', fontsize=10.0, fontweight='bold', color=C_DARK)
-    axC2.set_ylim(-0.58, 0.94)
-    axC2.set_ylabel(r'$r(\alpha_t, \|z_t\|_2)$', fontsize=11.0)
-    axC2.set_title('MIL coupling', fontsize=12.0, fontweight='bold', pad=14)
+    axC2.plot([0, 0, 1, 1], [y_top2 - 0.03, y_top2, y_top2, y_top2 - 0.03], color=C_DARK, lw=1.05)
+    axC2.text(0.5, y_top2 + 0.03, fmt_p_sci(p_r), ha='center', va='bottom', fontsize=10.4, fontweight='bold', color=C_DARK)
+    axC2.set_ylim(-0.58, 0.96)
+    axC2.tick_params(axis='y', labelsize=10.8)
+    axC2.set_ylabel(r'$r(\alpha_t, \|z_t\|_2)$', fontsize=11.4, labelpad=3)
+    axC2.set_title('MIL coupling', fontsize=12.4, fontweight='bold', pad=11)
 
-    # Perfectly aligned figure-level panel letters (a), (b), (c)
-    for x_lbl, txt_lbl in [(0.012, '(a)'), (0.295, '(b)'), (0.680, '(c)')]:
-        fig.text(x_lbl, 0.955, txt_lbl, fontsize=13.5, fontweight='bold', va='top', ha='left')
+    for x_lbl, txt_lbl in [(0.008, '(a)'), (0.270, '(b)'), (0.676, '(c)')]:
+        fig.text(x_lbl, 0.968, txt_lbl, fontsize=13.8, fontweight='bold', va='top', ha='left')
 
     stem = 'fig5_interpretability'
-    fig.savefig(OUT_DIR / f'{stem}.png', dpi=300, bbox_inches='tight', facecolor='white')
-    fig.savefig(OUT_DIR / f'{stem}.pdf', bbox_inches='tight', facecolor='white')
+    fig.savefig(OUT_DIR / f'{stem}.png', dpi=300, bbox_inches='tight', pad_inches=0.06, facecolor='white')
+    fig.savefig(OUT_DIR / f'{stem}.pdf', bbox_inches='tight', pad_inches=0.06, facecolor='white')
     plt.close(fig)
-
-    print(f'Saved {OUT_DIR / (stem + ".png")} and .pdf')
-    print(f'Panel (a): DeNQR FDR sig = {(qz24 < 0.05).sum()}/24 vs Raw = {(qr24 < 0.05).sum()}/24 | DeNQR-only = {[int(i+1) for i in sig_idx[sd_only_mask]]}')
-    print(f'Panel (c) left:  HC median={np.median(hc_norm):.2f}, PD median={np.median(pd_norm):.2f}, MWU P={p_norm:.3e}')
-    print(f'Panel (c) right: HC median={np.median(hc_r):+.2f}, PD median={np.median(pd_r):+.2f}, MWU P={p_r:.4f}, PD vs 0 Wilcoxon P={p_pd0:.3e}')
+    print(f'Saved: {OUT_DIR / stem}.png')
+    print(f'Saved: {OUT_DIR / stem}.pdf')
 
 
 if __name__ == '__main__':

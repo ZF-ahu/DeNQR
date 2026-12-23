@@ -28,11 +28,11 @@ DeNQR/
 │   ├── 03_eval_external_telaviv.py             # Section III-F: Independent Tel Aviv cohort evaluation (10x5 CV)
 │   ├── 04_pd_subtyping.py                      # Section III-E: Iowa PD stratification & locked-centroid Tel Aviv transfer
 │   └── plot_figures/                           # Publication figure scripts (Figs. 2--8)
-│       ├── plot_fig2_calibration.py            # Fig. 2: Multi-site normative calibration (N = 163 held-out controls)
+│       ├── plot_fig2_calibration.py            # Fig. 2: Multi-site normative calibration (N = 163 reserved controls)
 │       ├── plot_fig3_neurophys_atlas.py        # Fig. 3: Neurophysiological deviation atlas & heterogeneity on Iowa
 │       ├── plot_fig4_benchmark_acc_roc.py      # Fig. 4: PD-vs.-HC classification benchmark on Iowa (Table II)
 │       ├── plot_fig5_interpretability.py       # Fig. 5: 24D latent interpretability & window-level MIL dynamics
-│       ├── plot_fig6_window_occupancy.py       # Fig. 6: Full-cohort 2-s window occupancy in 24D PCA space
+│       ├── plot_fig6_window_occupancy.py       # Fig. 6: Full-cohort 2 s window occupancy in 24D PCA space
 │       ├── plot_fig7_clinical_stratification.py# Fig. 7: Clinical stratification & severity axes (Iowa & Tel Aviv)
 │       └── plot_fig8_external_complementarity.py # Fig. 8: Subtype burden, cross-site concordance & branch complementarity
 ├── examples/
@@ -71,7 +71,7 @@ python scripts/reproduce_all.py --mode demo
 
 All EEG datasets analyzed in this study are publicly available, de-identified human resting EEG cohorts approved by their respective institutional review boards in their original studies; no new human data were collected. Raw EEG recordings, clinical metadata tables, and third-party foundation-model weights are **not redistributed** in this repository.
 
-1. **Public Healthy Reference Cohorts (N = 1,098: 779 train / 156 calibration / 163 held-out test)**:
+1. **Public Healthy Reference Cohorts (N = 1,098: 779 train / 156 calibration / 163 reserved test)**:
    - **CHBMP** (N = 185), **Dortmund Vital Study** (N = 605), **MCEF** (N = 138), and **TDBRAIN** (N = 170)
 2. **Independent Clinical PD Cohorts**:
    - **Primary Iowa Cohort**: OpenNeuro `ds004584` (N = 138: 93 PD, 45 HC)
