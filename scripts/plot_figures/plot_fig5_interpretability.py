@@ -189,11 +189,11 @@ def main():
     q_mat = bh_fdr(p_mat.ravel()).reshape(corr_mat.shape)
 
     fig = plt.figure(figsize=(10.8, 3.65), dpi=300, facecolor='white')
-    axA = fig.add_axes([0.062, 0.175, 0.190, 0.685])
-    axB = fig.add_axes([0.326, 0.175, 0.252, 0.605])
-    caxB = fig.add_axes([0.585, 0.220, 0.012, 0.515])
-    axC1 = fig.add_axes([0.730, 0.175, 0.098, 0.685])
-    axC2 = fig.add_axes([0.896, 0.175, 0.098, 0.685])
+    axA = fig.add_axes([0.062, 0.175, 0.188, 0.685])
+    axB = fig.add_axes([0.320, 0.165, 0.276, 0.630])
+    caxB = fig.add_axes([0.604, 0.215, 0.012, 0.525])
+    axC1 = fig.add_axes([0.742, 0.175, 0.094, 0.685])
+    axC2 = fig.add_axes([0.900, 0.175, 0.094, 0.685])
 
     # Panel (a)
     y_pos = np.arange(len(sig_idx), dtype=np.float64)
@@ -251,19 +251,19 @@ def main():
             rv, qv = corr_mat[ri, ci], q_mat[ri, ci]
             is_sig = qv < 0.05
             if is_sig:
-                rad = 0.35 + 0.13 * (min(abs(rv), 0.85) / 0.85)
+                rad = 0.405 + 0.065 * (min(abs(rv), 0.85) / 0.85)
             else:
                 rad = 0.12 + 0.22 * (min(abs(rv), 0.85) / 0.85)
             rad = min(rad, 0.47)
             fc = cmap(norm(rv))
             ec = C_DARK if is_sig else '#CFD6DC'
-            lw = 1.15 if is_sig else 0.55
+            lw = 1.10 if is_sig else 0.55
             axB.add_patch(Circle((ci, ri), radius=rad, facecolor=fc, edgecolor=ec, linewidth=lw, zorder=3))
             if is_sig:
                 tc = 'white' if abs(rv) >= 0.44 else C_DARK
                 sign = '+' if rv > 0 else '-'
                 txt = f'{sign}.{int(round(abs(rv) * 100)):02d}'
-                axB.text(ci, ri, txt, ha='center', va='center', fontsize=8.8 if abs(rv) < 0.40 else 9.4,
+                axB.text(ci, ri, txt, ha='center', va='center', fontsize=7.8 if abs(rv) < 0.40 else 8.8,
                          fontweight='bold', color=tc, zorder=4)
 
     x_labels = [r'$\delta$', r'$\theta$', r'$\alpha$', r'$\beta$',
@@ -280,7 +280,7 @@ def main():
     axB.text(8.0, -0.78, 'Cog.', ha='center', va='bottom', fontsize=11.0, fontweight='bold', color='#34495E')
     axB.spines['top'].set_visible(False)
     axB.spines['right'].set_visible(False)
-    fig.text(0.452, 0.892, 'Latent\u2013physiology correlations', ha='center', va='bottom', fontsize=12.6, fontweight='bold')
+    fig.text(0.458, 0.896, 'EEG and MoCA correlations', ha='center', va='bottom', fontsize=12.4, fontweight='bold')
 
     sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
     sm.set_array([])
@@ -299,7 +299,7 @@ def main():
     axC1.set_ylim(float(mean_norm.min()) - 0.45, y_top1 + 0.85)
     axC1.tick_params(axis='y', labelsize=10.8)
     axC1.set_ylabel(r'Mean 2 s $\|z_t\|_2$', fontsize=11.4, labelpad=3)
-    axC1.set_title('Dynamic deviation', fontsize=12.0, fontweight='bold', pad=11)
+    axC1.set_title('Dynamic deviation', fontsize=11.6, fontweight='bold', pad=11)
 
     hc_r, pd_r = r_attn_norm[y == 0], r_attn_norm[y == 1]
     p_r = float(mannwhitneyu(pd_r, hc_r).pvalue)
@@ -311,9 +311,9 @@ def main():
     axC2.set_ylim(-0.58, 0.96)
     axC2.tick_params(axis='y', labelsize=10.8)
     axC2.set_ylabel(r'$r(\alpha_t, \|z_t\|_2)$', fontsize=11.4, labelpad=3)
-    axC2.set_title('MIL coupling', fontsize=12.4, fontweight='bold', pad=11)
+    axC2.set_title('Attention correlation', fontsize=11.6, fontweight='bold', pad=11)
 
-    for x_lbl, txt_lbl in [(0.008, '(a)'), (0.270, '(b)'), (0.676, '(c)')]:
+    for x_lbl, txt_lbl in [(0.008, '(a)'), (0.266, '(b)'), (0.684, '(c)')]:
         fig.text(x_lbl, 0.968, txt_lbl, fontsize=13.8, fontweight='bold', va='top', ha='left')
 
     stem = 'fig5_interpretability'

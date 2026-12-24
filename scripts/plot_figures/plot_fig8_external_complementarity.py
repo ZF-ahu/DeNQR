@@ -215,7 +215,7 @@ def main():
         ov_pct = 100.0 * (z128_iw[grp_iw == gval][:, th_idx] > 1.96).mean(axis=0)
         im_ov, _ = mne.viz.plot_topomap(
             ov_pct, info, axes=axt, show=False, cmap=OVERLAP_CMAP, vlim=(0, 85),
-            contours=3, extrapolate='head', sphere=(0.0, 0.0, 0.0, 0.095),
+            contours=0, extrapolate='head', sphere=(0.0, 0.0, 0.0, 0.095),
         )
         axt.set_title(f'{glbl} ({ov_pct.max():.0f}%)', fontsize=10.6, fontweight='bold', color=gcol, pad=2.0)
     cax_a = fig.add_axes([0.402, 0.555, 0.011, 0.345])
@@ -268,7 +268,7 @@ def main():
         axt = fig.add_axes([0.818, top_b_ys[ri], 0.105, 0.134])
         im_cs, _ = mne.viz.plot_topomap(
             dvec[th_idx], info, axes=axt, show=False, cmap='RdBu_r', vlim=(-1.05, 1.05),
-            contours=4, extrapolate='head', sphere=(0.0, 0.0, 0.0, 0.095),
+            contours=0, extrapolate='head', sphere=(0.0, 0.0, 0.0, 0.095),
         )
         axt.set_title(ttl, fontsize=11.2, fontweight='bold', pad=2.5)
     cax_b = fig.add_axes([0.932, 0.595, 0.011, 0.315])

@@ -260,7 +260,7 @@ def main():
         mask = np.array([q_c[feat128.index(f'log10_uV2_{ch}_{bnd}')] < 0.05 for ch in CH_ORDER], dtype=bool)
         im_ref, _ = mne.viz.plot_topomap(
             vals, info, axes=ax_t, show=False, cmap='RdBu_r', vlim=(-vlim, vlim),
-            contours=4, extrapolate='head', sphere=(0.0, 0.0, 0.0, 0.095),
+            contours=0, extrapolate='head', sphere=(0.0, 0.0, 0.0, 0.095),
             mask=mask, mask_params=dict(marker='o', markerfacecolor='white', markeredgecolor='#111111', markersize=4.4, markeredgewidth=0.85),
         )
         ax_t.set_title(btitle, fontsize=11.6, fontweight='bold', pad=4.0)
@@ -370,7 +370,7 @@ def main():
 
         im_ov_ref, _ = mne.viz.plot_topomap(
             ov_vals, info, axes=ax_map, show=False, cmap=OVERLAP_CMAP, vlim=(0.0, 52.0),
-            contours=4, extrapolate='head', sphere=(0.0, 0.0, 0.0, 0.095),
+            contours=0, extrapolate='head', sphere=(0.0, 0.0, 0.0, 0.095),
             sensors=True,
         )
         ax_map.set_title(r'$\theta$ overlap ($z > 1.96$)', fontsize=11.0, fontweight='bold', pad=3.5)

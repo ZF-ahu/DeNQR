@@ -1,4 +1,4 @@
-# DeNQR: A Deconfounded Normative Quantile Regression Model of Resting EEG for Individualized Heterogeneity and Cognitive Stratification in Parkinson's Disease
+# DeNQR: A Deconfounded Normative Quantile Regression Model of Resting EEG for Individualized Stratification in Parkinson's Disease
 
 Official code release for **DeNQR** (*Deconfounded Normative Quantile Regression*), a resting EEG normative modeling framework trained on four public healthy cohorts (N = 1,098) that decouples multi-site healthy distribution modeling from downstream Parkinson's disease (PD) classification, individualized deviation profiling, and unsupervised cognitive stratification.
 
@@ -130,7 +130,7 @@ If you find this repository helpful in your research, please cite our manuscript
 ```bibtex
 @article{hu2026denqr,
   author  = {Shiang Hu and Zhuofan Shi and Ruibo Xi and Keyan Yang and Zhao Lv},
-  title   = {{DeNQR}: A Deconfounded Normative Quantile Regression Model of Resting {EEG} for Individualized Heterogeneity and Cognitive Stratification in {Parkinson's} Disease},
+  title   = {{DeNQR}: A Deconfounded Normative Quantile Regression Model of Resting {EEG} for Individualized Stratification in {Parkinson's} Disease},
   journal = {IEEE Transactions on Neural Systems and Rehabilitation Engineering},
   year    = {2026},
   note    = {Manuscript under review}
